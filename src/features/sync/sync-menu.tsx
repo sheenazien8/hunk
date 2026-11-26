@@ -76,7 +76,7 @@ export function SyncMenu({ branch, state, busyAction, onFetch, onPull, onPush }:
         aria-label={`Sync: ${summary}`}
         title={`Sync — ${summary}${tracking ? " (as of the last fetch)" : ""}`}
         className={cn(
-          "flex h-6 items-center gap-1 rounded-md border border-border px-1.5 text-xs text-muted-foreground tabular-nums hover:bg-accent hover:text-accent-foreground focus:outline-none focus:ring-2 focus:ring-ring",
+          "flex h-6 items-center gap-1 rounded-md border border-border px-1.5 max-sm:h-9 max-sm:px-2.5 text-xs text-muted-foreground tabular-nums hover:bg-accent hover:text-accent-foreground focus:outline-none focus:ring-2 focus:ring-ring",
           gone && "text-destructive",
         )}
       >

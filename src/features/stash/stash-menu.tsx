@@ -85,7 +85,7 @@ export function StashMenu({ stashes, busy, onOpen, onStash, onView, onApply, onP
         aria-expanded={open}
         onClick={toggle}
         title="Stash"
-        className="flex h-6 items-center gap-1 rounded-md border border-border px-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+        className="flex h-6 items-center gap-1 rounded-md border border-border px-1.5 max-sm:h-9 max-sm:px-2.5 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground focus:outline-none focus:ring-2 focus:ring-ring"
       >
         <Archive size={12} />
         {stashes.length > 0 && <span className="tabular-nums">{stashes.length}</span>}

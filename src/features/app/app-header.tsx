@@ -1,10 +1,13 @@
 import type { ReactNode } from "react"
-import { Bot, Check, Menu, PanelLeft, RefreshCw, Search, TextSearch, TriangleAlert, X } from "lucide-react"
+import { Bot, Check, Menu, MoreHorizontal, PanelLeft, Puzzle, RefreshCw, Search, TextSearch, TriangleAlert, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { AccountMenu } from "@/features/auth/account-menu"
 import { HunkMark } from "@/features/app/hunk-mark"
+import { PluginMenu } from "@/features/plugins/plugin-menu"
 import type { ActionName, GitOperation } from "@/lib/git/types"
+import type { PluginInfo } from "@/lib/plugins/types"
 
 function IconTip({ tip, children }: { tip: string; children: ReactNode }) {
   return (
@@ -67,7 +70,8 @@ export function AppHeader(props: {
   onOpenMobileSidebar: () => void
   onQuickOpen: () => void
   onSearch: () => void
-  tools?: ReactNode
+  plugins: PluginInfo[]
+  onOpenPlugin: (id: string) => void
   operation?: GitOperation
   onContinueOperation: () => void
   onAbortOperation: () => void
@@ -76,7 +80,7 @@ export function AppHeader(props: {
 
   return (
     <header className="shrink-0 border-b border-border">
-      <div className="flex items-center gap-2 px-3 py-2 sm:px-4">
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 px-3 py-2 sm:flex-nowrap sm:gap-2 sm:px-4">
         <Button variant="ghost" size="icon" className="h-8 w-8 md:hidden" title="Open file sidebar" onClick={props.onOpenMobileSidebar}>
           <Menu size={16} />
         </Button>
@@ -86,32 +90,69 @@ export function AppHeader(props: {
         <HunkMark size={18} className="hidden text-foreground sm:block" />
         <h1 className="hidden text-base font-semibold sm:block">Hunk</h1>
         <span aria-hidden className="mx-1 hidden h-5 w-px bg-border sm:block" />
-        <div className="flex min-w-0 items-center gap-1">{props.contextControls}</div>
-        <div className="flex-1" />
-        {props.tools}
-        <IconTip tip="Search in files (Ctrl+Shift+F)">
-          <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Search in files" onClick={props.onSearch}>
-            <TextSearch size={16} />
-          </Button>
-        </IconTip>
-        <IconTip tip="Go to file (Ctrl+P)">
-          <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Go to file" onClick={props.onQuickOpen}>
-            <Search size={16} />
-          </Button>
-        </IconTip>
-        <IconTip tip="Agent (Ctrl+I)">
-          <Button
-            variant={props.agentOpen ? "default" : "outline"}
-            size="icon"
-            className="h-9 w-9"
-            aria-label="Agent"
-            aria-pressed={props.agentOpen}
-            onClick={props.onToggleAgent}
-          >
-            <Bot size={16} />
-          </Button>
-        </IconTip>
-        <AccountMenu isDark={props.isDark} onToggleTheme={props.onToggleTheme} onOpenSettings={props.onOpenSettings} />
+        <div className="flex min-w-0 flex-1 items-center gap-1">{props.contextControls}</div>
+        <div className="hidden flex-1 sm:block" />
+        <div className="hidden items-center gap-2 sm:flex">
+          <PluginMenu plugins={props.plugins} onOpen={props.onOpenPlugin} />
+          <IconTip tip="Search in files (Ctrl+Shift+F)">
+            <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Search in files" onClick={props.onSearch}>
+              <TextSearch size={16} />
+            </Button>
+          </IconTip>
+          <IconTip tip="Go to file (Ctrl+P)">
+            <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Go to file" onClick={props.onQuickOpen}>
+              <Search size={16} />
+            </Button>
+          </IconTip>
+          <IconTip tip="Agent (Ctrl+I)">
+            <Button
+              variant={props.agentOpen ? "default" : "outline"}
+              size="icon"
+              className="h-9 w-9"
+              aria-label="Agent"
+              aria-pressed={props.agentOpen}
+              onClick={props.onToggleAgent}
+            >
+              <Bot size={16} />
+            </Button>
+          </IconTip>
+          <AccountMenu isDark={props.isDark} onToggleTheme={props.onToggleTheme} onOpenSettings={props.onOpenSettings} />
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon" className="h-9 w-9 sm:hidden" aria-label="More">
+              <MoreHorizontal size={16} />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuItem onSelect={props.onSearch}>
+              <TextSearch size={14} />
+              Search in files
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={props.onQuickOpen}>
+              <Search size={14} />
+              Go to file
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={props.onToggleAgent}>
+              <Bot size={14} />
+              Agent
+            </DropdownMenuItem>
+            {props.plugins.length > 0 && (
+              <>
+                <DropdownMenuSeparator />
+                {props.plugins.map(p => (
+                  <DropdownMenuItem key={p.id} onSelect={() => props.onOpenPlugin(p.id)}>
+                    <Puzzle size={14} />
+                    {p.name}
+                  </DropdownMenuItem>
+                ))}
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <div className="sm:hidden">
+          <AccountMenu isDark={props.isDark} onToggleTheme={props.onToggleTheme} onOpenSettings={props.onOpenSettings} />
+        </div>
       </div>
 
       {props.operation && (

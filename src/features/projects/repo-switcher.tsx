@@ -109,7 +109,7 @@ export function RepoSwitcher({ projects, projectDir, repoPath, worktrees, busy, 
         aria-expanded={open}
         onClick={toggle}
         title={linked ? `${projectName} — worktree ${repoPath}` : `${projectName} — ${projectDir}`}
-        className="flex h-7 max-w-40 items-center gap-1.5 rounded-md px-1.5 text-sm font-medium hover:bg-accent hover:text-accent-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:max-w-80"
+        className="flex h-9 max-w-40 items-center gap-1.5 rounded-md px-1.5 text-sm font-medium hover:bg-accent hover:text-accent-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:max-w-80"
       >
         {linked ? <FolderGit2 size={15} className="shrink-0 text-muted-foreground" /> : <Folder size={15} className="shrink-0 text-muted-foreground" />}
         <span className="hidden min-w-0 truncate sm:inline">{projectName}</span>
