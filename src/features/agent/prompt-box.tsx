@@ -322,6 +322,7 @@ export function PromptBox({ agent, repo, files, changedFiles, activeFile }: {
       }
     }
     if (e.key === "Enter" && !e.shiftKey) {
+      if (window.matchMedia("(pointer: coarse)").matches) return
       e.preventDefault()
       void send()
     }
