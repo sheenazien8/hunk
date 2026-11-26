@@ -887,7 +887,8 @@ export function HunkApp() {
           onOpenMobileSidebar={() => sidebar.setMobileOpen(true)}
           onQuickOpen={quickOpen.show}
           onSearch={search.show}
-          tools={<PluginMenu plugins={plugins ?? []} onOpen={openPlugin} />}
+          plugins={plugins ?? []}
+          onOpenPlugin={openPlugin}
           operation={repoState.operation}
           onContinueOperation={() => void runAction("continueOperation")}
           onAbortOperation={abortOperation}

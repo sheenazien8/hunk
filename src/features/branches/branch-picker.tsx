@@ -139,7 +139,7 @@ export function BranchPicker({ current, branches, repoPath, busy, onOpen, onSwit
         aria-expanded={open}
         onClick={toggle}
         title={current ? `Branch: ${current}` : "Detached HEAD"}
-        className="flex h-7 max-w-36 items-center gap-1.5 rounded-md px-1.5 text-sm hover:bg-accent hover:text-accent-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:max-w-64"
+        className="flex h-9 max-w-36 items-center gap-1.5 rounded-md px-1.5 text-sm hover:bg-accent hover:text-accent-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:max-w-64"
       >
         <GitBranch size={14} className="shrink-0 text-muted-foreground" />
         <span className="min-w-0 truncate font-mono text-xs">{current || "detached"}</span>
