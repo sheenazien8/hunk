@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { isBinaryFile, isImageFile } from "./file-types"
+import { isBinaryFile, isImageFile, isPdfFile } from "./file-types"
 
 describe("isImageFile", () => {
   it("accepts the previewable image extensions", () => {
@@ -33,5 +33,15 @@ describe("isBinaryFile", () => {
     expect(isBinaryFile("a.ico")).toBe(true)
     expect(isBinaryFile("a.svg")).toBe(false)
     expect(isBinaryFile("a.svg")).not.toBe(isImageFile("a.svg"))
+  })
+})
+
+describe("isPdfFile", () => {
+  it("matches pdf only, case-insensitively", () => {
+    expect(isPdfFile("docs/report.pdf")).toBe(true)
+    expect(isPdfFile("REPORT.PDF")).toBe(true)
+    for (const file of ["a.png", "a.pdfx", "a.pd", "a.md", "pdf"]) {
+      expect(isPdfFile(file), file).toBe(false)
+    }
   })
 })

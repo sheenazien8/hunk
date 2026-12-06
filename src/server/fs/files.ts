@@ -11,9 +11,9 @@ export async function readRepoFile(repo: string, file: string): Promise<string> 
   return readFile(resolveInRepo(repo, file), "utf-8")
 }
 
-// /api/git/raw serves images from the working tree (size-capped so a huge
-// asset can't stall a tab); anything else on this route is a placeholder in
-// the viewer, never bytes or text.
+// /api/git/raw serves images and PDFs from the working tree (size-capped so a
+// huge asset can't stall a tab); anything else on this route is a placeholder
+// in the viewer, never bytes or text.
 export const RAW_FILE_MAX_BYTES = 20 * 1024 * 1024
 
 const RAW_CONTENT_TYPES: Record<string, string> = {
@@ -25,10 +25,11 @@ const RAW_CONTENT_TYPES: Record<string, string> = {
   ".bmp": "image/bmp",
   ".ico": "image/x-icon",
   ".svg": "image/svg+xml",
+  ".pdf": "application/pdf",
 }
 
-// Only image extensions are served, so other binary formats never reach the
-// browser through this route.
+// Only image and PDF extensions are served, so other binary formats never
+// reach the browser through this route.
 export async function readRepoFileRaw(repo: string, file: string): Promise<{ bytes: Buffer; headers: Record<string, string> }> {
   const abs = resolveInRepo(repo, file)
   const info = await stat(abs).catch(e => {

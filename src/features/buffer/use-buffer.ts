@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react"
 import { api } from "@/lib/api-client"
-import { isBinaryFile, isImageFile, isMarkdownFile } from "@/features/files/file-types"
+import { isBinaryFile, isImageFile, isMarkdownFile, isPdfFile } from "@/features/files/file-types"
 import {
   type BufferEntry,
   type EntryDefaults,
@@ -95,8 +95,8 @@ export function useBuffer(repoPath: string, statusLoading: boolean, defaults: En
   // opened from All Files always pull raw content; entries with a diff only
   // pull raw when the user has switched to raw view mode, or when the file is
   // unmerged (a combined diff) — the conflict view works on the file itself.
-  // Commit tabs load the commit instead.
-  // Image tabs load their bytes by URL, and a diff of a binary file is noise.
+  // Commit tabs load the commit instead. Image and PDF tabs load their bytes
+  // by URL, and a diff of a binary file is noise.
   const fetchEntry = useCallback(async (entry: BufferEntry) => {
     if (entry.plugin) return
     inFlightRef.current.add(entry.id)
@@ -106,7 +106,7 @@ export function useBuffer(repoPath: string, statusLoading: boolean, defaults: En
         await fetchCommit(entry, entry.commit)
         return
       }
-      if (isImageFile(entry.file) || (isBinaryFile(entry.file) && entry.fromAll)) {
+      if (isImageFile(entry.file) || isPdfFile(entry.file) || (isBinaryFile(entry.file) && entry.fromAll)) {
         return
       }
       const diff = entry.fromAll ? "" : await api.diff(repoPath, entry.file, entry.staged, entry.oldPath)

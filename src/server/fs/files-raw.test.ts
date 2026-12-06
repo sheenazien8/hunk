@@ -19,6 +19,7 @@ const PNG_BYTES = Buffer.from(
   "hex",
 )
 const SVG_BYTES = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"></svg>')
+const PDF_BYTES = Buffer.from("%PDF-1.4\n%%EOF\n")
 
 let repo: TempRepo
 let readRepoFileRaw: typeof import("../fs/files").readRepoFileRaw
@@ -37,6 +38,7 @@ beforeEach(() => {
   writeFileSync(path.join(repo.dir, "assets", "pixel.png"), PNG_BYTES)
   writeFileSync(path.join(repo.dir, "logo.svg"), SVG_BYTES)
   writeFileSync(path.join(repo.dir, "notes.txt"), "hello\n")
+  writeFileSync(path.join(repo.dir, "assets", "report.pdf"), PDF_BYTES)
   mkdirSync(path.join(repo.dir, "folder.png"))
 })
 afterEach(() => repo.cleanup())
@@ -60,6 +62,13 @@ describe("readRepoFileRaw (GET /api/git/raw payload)", () => {
     const { bytes, headers } = await raw(undefined, "logo.svg")
     expect(bytes.toString()).toContain("<svg")
     expect(headers["Content-Type"]).toBe("image/svg+xml")
+  })
+
+  it("serves pdf as application/pdf, inline", async () => {
+    const { bytes, headers } = await raw(undefined, "assets/report.pdf")
+    expect(bytes.equals(PDF_BYTES)).toBe(true)
+    expect(headers["Content-Type"]).toBe("application/pdf")
+    expect(headers["Content-Disposition"]).toBe("inline")
   })
 
   it("sets inline disposition, a byte length and short private caching", async () => {

@@ -35,7 +35,7 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { BufferEntry, ViewMode } from "@/features/buffer/buffer"
-import { basename, isImageFile, isMarkdownFile } from "@/features/files/file-types"
+import { basename, isImageFile, isMarkdownFile, isPdfFile } from "@/features/files/file-types"
 import { FindBar } from "@/features/find/find-bar"
 import type { Find } from "@/features/find/use-find"
 import { type CommitActions, commitActionsFor } from "@/features/history/commit-menu"
@@ -136,7 +136,8 @@ export function ViewerPanel({ active, repoPath, fullPath, conflicted, busyAction
   const title = commit ? `Commit ${commit.slice(0, 7)}` : active ? basename(active.file) : "Select a file"
   const subtitle = commit ? active?.commitData?.commit.subject ?? "" : ""
   const isBlame = active?.viewMode === "blame"
-  const isImageView = fileTools && isImageFile(active.file)
+  // Images and PDFs are preview-only: no diff modes, find or blame.
+  const isPreview = fileTools && (isImageFile(active.file) || isPdfFile(active.file))
 
   return (
     <Card ref={cardRef} className="diff-card flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -219,7 +220,7 @@ export function ViewerPanel({ active, repoPath, fullPath, conflicted, busyAction
                   </Button>
                 </IconTip>
               )}
-              {fileTools && !editing && !resolving && (!active.fromAll || isImageView) && (
+              {fileTools && !editing && !resolving && (!active.fromAll || isPreview) && (
                 <>
                   <IconTip tip={active.staged ? "Discard staged changes" : "Discard changes"}>
                     <Button
@@ -248,7 +249,7 @@ export function ViewerPanel({ active, repoPath, fullPath, conflicted, busyAction
                       <span className="hidden sm:inline">{active.staged ? "Unstage" : "Stage"}</span>
                     </Button>
                   </IconTip>
-                  {!isImageView && (
+                  {!isPreview && (
                     <div role="group" aria-label="Diff view" className="flex items-center rounded-md border border-border p-0.5">
                       <ViewToggle label="Split" active={active.viewMode === "split"} onClick={() => on.setViewMode(active, "split")}>
                         <Split size={13} />
@@ -270,7 +271,7 @@ export function ViewerPanel({ active, repoPath, fullPath, conflicted, busyAction
                   </Button>
                 </IconTip>
               )}
-              {fileTools && !editing && !resolving && !isImageView && (
+              {fileTools && !editing && !resolving && !isPreview && (
                 <IconTip tip="Search in file (Ctrl/Cmd+F)">
                   <Button
                     variant={active.findOpen ? "default" : "ghost"}
@@ -296,12 +297,12 @@ export function ViewerPanel({ active, repoPath, fullPath, conflicted, busyAction
                       <FilePen /> Edit file
                     </DropdownMenuItem>
                   )}
-                  {fileTools && isMarkdownFile(active.file) && !isImageView && !editing && !resolving && !isBlame && (
+                  {fileTools && isMarkdownFile(active.file) && !isPreview && !editing && !resolving && !isBlame && (
                     <MenuToggle on={!!active.mdRender} onSelect={() => on.toggleMarkdown(active)}>
                       <Eye /> Render Markdown
                     </MenuToggle>
                   )}
-                  {fileTools && !isImageView && !editing && !resolving && (
+                  {fileTools && !isPreview && !editing && !resolving && (
                     <MenuToggle on={isBlame} onSelect={() => on.toggleBlame(active)}>
                       <ScanText /> Blame
                     </MenuToggle>
@@ -327,7 +328,7 @@ export function ViewerPanel({ active, repoPath, fullPath, conflicted, busyAction
             </div>
           )}
         </div>
-        {active?.findOpen && fileTools && !isImageView && !editing && !resolving && (
+        {active?.findOpen && fileTools && !isPreview && !editing && !resolving && (
           <div className="mt-2">
             <FindBar
               query={active.findQuery}

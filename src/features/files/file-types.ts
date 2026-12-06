@@ -27,6 +27,11 @@ export function isMarkdownFile(file: string) {
   return /\.(md|markdown|mdx)$/i.test(file)
 }
 
+// PDFs render in the browser's own viewer, through an <iframe> on /api/git/raw.
+export function isPdfFile(file: string) {
+  return /\.pdf$/i.test(file)
+}
+
 const EXT_TO_LANG: Record<string, string> = {
   ts: "typescript", tsx: "typescript", mts: "typescript",
   js: "javascript", jsx: "javascript", mjs: "javascript", cjs: "javascript",
