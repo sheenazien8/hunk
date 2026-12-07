@@ -26,7 +26,7 @@ export function useHighlightedLines(content: string, file: string, { findQuery, 
     })
   }, [content, html, lines, findActive, findQuery, findCaseSensitive, findMatchIndex])
 
-  return { html, lineCount: lines.length, lineHtml }
+  return { html, lines, lineCount: lines.length, lineHtml }
 }
 
 // The highlighted code for NumberedCode's body: one block, or one row per
@@ -44,11 +44,11 @@ export function CodeView({ content, file, fullPath, gotoLine, ...find }: FindPro
   fullPath: string
   gotoLine?: { line: number }
 }) {
-  const { html, lineCount, lineHtml } = useHighlightedLines(content, file, find)
+  const { html, lines, lineHtml } = useHighlightedLines(content, file, find)
 
   return (
     <>
-      <NumberedCode lineCount={lineCount} fullPath={fullPath} target={gotoLine}>
+      <NumberedCode lines={lines} fullPath={fullPath} target={gotoLine}>
         <HighlightedBody html={html} lineHtml={lineHtml} />
       </NumberedCode>
       {lineHtml && <ScrollToActiveMatch index={find.findMatchIndex} />}

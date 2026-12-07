@@ -18,7 +18,8 @@ import { DeletePathDialog, type DeleteRequest, DiscardDialog, type DiscardReques
 import { isDiscardAction, useGitActions } from "@/features/changes/use-git-actions"
 import { useGitStatus } from "@/features/changes/use-git-status"
 import { copyText } from "@/features/clipboard/use-copy-range"
-import { isBinaryFile, isImageFile } from "@/features/files/file-types"
+import { type LineAskRequest, LineActionsProvider } from "@/features/clipboard/line-actions"
+import { isBinaryFile, isImageFile, langForFile } from "@/features/files/file-types"
 import { focusFindInput } from "@/features/find/highlight-segments"
 import { useFind } from "@/features/find/use-find"
 import type { CommitActionKind, CommitActions } from "@/features/history/commit-menu"
@@ -52,6 +53,7 @@ import { useWorktrees } from "@/features/worktrees/use-worktrees"
 import { AddWorktreeDialog, type NewWorktree, type NewWorktreeSeed, RemoveWorktreeDialog } from "@/features/worktrees/worktree-dialogs"
 import { samePath } from "@/features/worktrees/worktrees"
 import { mentionableFiles } from "@/lib/acp/mentions"
+import { lineContextPrompt } from "@/lib/acp/line-context"
 import { countConflicts, parseConflicts, resolveConflict } from "@/lib/git/parse-conflict"
 import { type ActionName, type ActionPayload, type Commit, type GitFile, type Project, type ProjectInput, PUSH_REJECTED, type Worktree } from "@/lib/git/types"
 import type { PluginMessage } from "@/lib/plugins/types"
@@ -398,6 +400,17 @@ export function HunkApp() {
     [buffer.entries, buffer.activeId],
   )
   const agent = useAgent(repoPath, agentPanel.visible, agentChangedFiles)
+
+  const askAgentAboutLines = useCallback(async (request: LineAskRequest) => {
+    const file = repoPath && request.fullPath.startsWith(`${repoPath}/`) ? request.fullPath.slice(repoPath.length + 1) : request.fullPath
+    const prompt = lineContextPrompt(request.text, file, request.start, request.end, request.code, langForFile(file))
+    const files = repoFiles.includes(file) ? [file] : []
+    agentPanel.show()
+    // The panel's session survives reloads; when it is gone (server restart) a
+    // fresh one takes the prompt instead of losing it.
+    if (agent.sessionId && (await agent.send(prompt, files))) return
+    await agent.startTask(prompt, files)
+  }, [repoPath, repoFiles, agent, agentPanel])
 
   const startPluginTask = async (plugin: string, text: string, files: string[]) => {
     const preview = text.length > 600 ? `${text.slice(0, 600)}…` : text
@@ -915,18 +928,22 @@ export function HunkApp() {
               onAmend={amend}
             />
             <PluginFrames entries={buffer.entries} activeId={buffer.activeId} context={pluginContext} onMessage={onPluginMessage} />
-            {!active?.plugin && <ViewerPanel
-              active={active}
-              repoPath={repoPath}
-              conflicted={conflicted}
-              fullPath={active ? (repoPath ? `${repoPath}/${active.file}` : active.file) : ""}
-              busyAction={busyAction}
-              isSaving={editing.isSaving}
-              canEdit={!!active && !active.commit && editing.canEdit(active.file)}
-              commitActions={commitActions}
-              find={find}
-              on={viewerHandlers}
-            />}
+            <LineActionsProvider askAgent={request => void askAgentAboutLines(request)}>
+              {!active?.plugin && (
+                <ViewerPanel
+                  active={active}
+                  repoPath={repoPath}
+                  conflicted={conflicted}
+                  fullPath={active ? (repoPath ? `${repoPath}/${active.file}` : active.file) : ""}
+                  busyAction={busyAction}
+                  isSaving={editing.isSaving}
+                  canEdit={!!active && !active.commit && editing.canEdit(active.file)}
+                  commitActions={commitActions}
+                  find={find}
+                  on={viewerHandlers}
+                />
+              )}
+            </LineActionsProvider>
           </main>
           <AgentFrame
             panel={agentPanel}

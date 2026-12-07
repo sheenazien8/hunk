@@ -5,6 +5,8 @@ export interface DiffHunk {
 
 export interface DiffLine {
   type: "add" | "remove" | "context"
+  // The line as it appears in the file: the +/-/space marker is not included
+  // (the views print it themselves).
   content: string
   oldLineNo?: number
   newLineNo?: number
@@ -28,11 +30,11 @@ export function parseDiff(raw: string): DiffHunk[] {
       currentHunk = { header: line, lines: [] }
     } else if (currentHunk) {
       if (line.startsWith("+")) {
-        currentHunk.lines.push({ type: "add", content: line, newLineNo: newLine++ })
+        currentHunk.lines.push({ type: "add", content: line.slice(1), newLineNo: newLine++ })
       } else if (line.startsWith("-")) {
-        currentHunk.lines.push({ type: "remove", content: line, oldLineNo: oldLine++ })
+        currentHunk.lines.push({ type: "remove", content: line.slice(1), oldLineNo: oldLine++ })
       } else if (!line.startsWith("\\")) {
-        currentHunk.lines.push({ type: "context", content: line, oldLineNo: oldLine++, newLineNo: newLine++ })
+        currentHunk.lines.push({ type: "context", content: line.slice(1), oldLineNo: oldLine++, newLineNo: newLine++ })
       }
     }
   }

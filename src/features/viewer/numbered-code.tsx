@@ -1,19 +1,21 @@
 import { useEffect, useRef, type ReactNode } from "react"
 import { Check } from "lucide-react"
+import { LineMenu } from "@/features/clipboard/line-menu"
 import { copyTitleFor, useCopyRange } from "@/features/clipboard/use-copy-range"
 import { cn } from "@/lib/utils"
 
-// Code block with a line-number gutter; clicking line numbers copies
-// "<fullPath>:<line>" (or a range, see useCopyRange). `target` scrolls to
-// and highlights a line (Quick Open "path:line").
-export function NumberedCode({ lineCount, fullPath, target, children }: {
-  lineCount: number
+// Code block with a line-number gutter; clicking line numbers selects lines
+// and opens the line action menu (see useCopyRange / LineMenu). `target`
+// scrolls to and highlights a line (Quick Open "path:line").
+export function NumberedCode({ lines, fullPath, target, children }: {
+  lines: string[]
   fullPath: string
   target?: { line: number }
   children: ReactNode
 }) {
-  const { copiedKey, anchor, click, rangePreview, setHover } = useCopyRange(fullPath)
+  const { copiedKey, markCopied, anchor, click, rangePreview, setHover, menu, cancel } = useCopyRange(fullPath)
   const gutterRef = useRef<HTMLDivElement>(null)
+  const lineCount = lines.length
   const targetLine = target && target.line <= lineCount ? target.line : undefined
 
   // Runs again when content (re)loads so the jump survives the async fetch.
@@ -43,7 +45,7 @@ export function NumberedCode({ lineCount, fullPath, target, children }: {
             <div
               key={n}
               title={copyTitleFor(fullPath, anchor, n)}
-              onClick={() => click(n, key)}
+              onClick={e => click(n, key, { x: e.clientX, y: e.clientY })}
               onMouseEnter={() => setHover(n)}
               className={cn(
                 "h-5 min-w-10 pl-3 pr-2 text-right cursor-pointer",
@@ -60,6 +62,14 @@ export function NumberedCode({ lineCount, fullPath, target, children }: {
       <pre className="flex-1 overflow-x-auto p-4 leading-5">
         <code className="hljs p-0!">{children}</code>
       </pre>
+      {menu && (
+        <LineMenu
+          selection={menu}
+          content={lines.slice(menu.start - 1, menu.end).join("\n")}
+          onCopied={markCopied}
+          onClose={cancel}
+        />
+      )}
     </div>
   )
 }
