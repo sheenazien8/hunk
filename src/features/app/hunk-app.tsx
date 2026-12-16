@@ -19,7 +19,7 @@ import { isDiscardAction, useGitActions } from "@/features/changes/use-git-actio
 import { useGitStatus } from "@/features/changes/use-git-status"
 import { copyText } from "@/features/clipboard/use-copy-range"
 import { type LineAskRequest, LineActionsProvider } from "@/features/clipboard/line-actions"
-import { isBinaryFile, isImageFile, langForFile } from "@/features/files/file-types"
+import { isBinaryFile, isImageFile } from "@/features/files/file-types"
 import { focusFindInput } from "@/features/find/highlight-segments"
 import { useFind } from "@/features/find/use-find"
 import type { CommitActionKind, CommitActions } from "@/features/history/commit-menu"
@@ -403,7 +403,7 @@ export function HunkApp() {
 
   const askAgentAboutLines = useCallback(async (request: LineAskRequest) => {
     const file = repoPath && request.fullPath.startsWith(`${repoPath}/`) ? request.fullPath.slice(repoPath.length + 1) : request.fullPath
-    const prompt = lineContextPrompt(request.text, file, request.start, request.end, request.code, langForFile(file))
+    const prompt = lineContextPrompt(request.text, file, request.start, request.end)
     const files = repoFiles.includes(file) ? [file] : []
     agentPanel.show()
     // The panel's session survives reloads; when it is gone (server restart) a

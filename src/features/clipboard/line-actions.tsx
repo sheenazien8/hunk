@@ -6,8 +6,6 @@ export interface LineAskRequest {
   fullPath: string
   start: number
   end: number
-  // The selected lines, exactly as the view shows them.
-  code: string
 }
 
 type LineActions = { askAgent: (request: LineAskRequest) => void }

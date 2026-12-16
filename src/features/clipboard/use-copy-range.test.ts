@@ -7,7 +7,7 @@ describe("clampMenuPoint", () => {
   })
 
   it("keeps the menu inside the viewport near an edge", () => {
-    expect(clampMenuPoint(1190, 790, 1200, 800)).toEqual({ x: 970, y: 594 })
+    expect(clampMenuPoint(1190, 790, 1200, 800)).toEqual({ x: 906, y: 594 })
   })
 
   it("never goes negative on a tiny viewport", () => {

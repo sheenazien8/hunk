@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react"
 import { Check } from "lucide-react"
 import { LineMenu } from "@/features/clipboard/line-menu"
-import { copyTitleFor, useCopyRange } from "@/features/clipboard/use-copy-range"
+import { useCopyRange } from "@/features/clipboard/use-copy-range"
 import { cn } from "@/lib/utils"
 
 // Code block with a line-number gutter; clicking line numbers selects lines
@@ -44,7 +44,6 @@ export function NumberedCode({ lines, fullPath, target, children }: {
           return (
             <div
               key={n}
-              title={copyTitleFor(fullPath, anchor, n)}
               onClick={e => click(n, key, { x: e.clientX, y: e.clientY })}
               onMouseEnter={() => setHover(n)}
               className={cn(

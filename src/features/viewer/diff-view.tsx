@@ -1,7 +1,7 @@
 import { useMemo, type MouseEvent } from "react"
 import { Check } from "lucide-react"
 import { LineMenu } from "@/features/clipboard/line-menu"
-import { copyTitleFor, useCopyRange } from "@/features/clipboard/use-copy-range"
+import { useCopyRange } from "@/features/clipboard/use-copy-range"
 import { findMatches, highlightChunks, type HighlightSegment } from "@/features/find/find"
 import { HighlightSegments, ScrollToActiveMatch } from "@/features/find/highlight-segments"
 import { parseDiff } from "@/lib/git/parse-diff"
@@ -80,7 +80,6 @@ export function DiffView({ raw, view, fullPath, findQuery, findCaseSensitive, fi
                   : ""
               const content = highlighted ? <HighlightSegments segments={highlighted[hi].lines[li]} /> : line.content
               const rowProps = {
-                title: copyTitleFor(fullPath, anchor, lineNo ?? 0),
                 onClick: (e: MouseEvent) => click(lineNo, key, { x: e.clientX, y: e.clientY }),
                 onMouseEnter: () => setHover(lineNo ?? null),
               }

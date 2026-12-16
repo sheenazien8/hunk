@@ -46,7 +46,7 @@ export interface LineSelection {
   at: { x: number; y: number }
 }
 
-const MENU_WIDTH = 224
+const MENU_WIDTH = 288
 const MENU_HEIGHT = 200
 const EDGE = 6
 
@@ -56,14 +56,6 @@ export function clampMenuPoint(x: number, y: number, width: number, height: numb
     x: Math.max(EDGE, Math.min(x, width - MENU_WIDTH - EDGE)),
     y: Math.max(EDGE, Math.min(y, height - MENU_HEIGHT - EDGE)),
   }
-}
-
-// Tooltip text describing what the next click will select.
-export function copyTitleFor(fullPath: string, anchor: number | null, lineNo: number) {
-  if (!fullPath) return undefined
-  if (anchor === null) return `Select ${fullPath}:${lineNo} (click another line for a range)`
-  if (anchor === lineNo) return `Select ${fullPath}:${lineNo}`
-  return `Select ${fullPath}:${Math.min(anchor, lineNo)}-${Math.max(anchor, lineNo)}`
 }
 
 // Shared "click twice to select lines" behavior, used by every view type. The

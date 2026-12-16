@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { ClipboardCopy, MessageSquare, TextQuote } from "lucide-react"
+import { ClipboardCopy, MessageSquare, TextQuote, X } from "lucide-react"
 import { basename } from "@/features/files/file-types"
 import { cn } from "@/lib/utils"
 import { useLineActions } from "./line-actions"
@@ -18,7 +18,7 @@ export function LineMenu({ selection, content, onCopied, onClose }: {
 }) {
   const { askAgent } = useLineActions()
   const rootRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
   const [asking, setAsking] = useState(false)
   const [question, setQuestion] = useState("")
   const range = selection.start === selection.end ? `${selection.start}` : `${selection.start}-${selection.end}`
@@ -44,6 +44,14 @@ export function LineMenu({ selection, content, onCopied, onClose }: {
     if (asking) inputRef.current?.focus()
   }, [asking])
 
+  // Grows with the text up to a cap, so a long prompt stays readable.
+  useEffect(() => {
+    const el = inputRef.current
+    if (!el) return
+    el.style.height = "auto"
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`
+  }, [question, asking])
+
   const copy = (text: string) => {
     void copyText(text)
     onCopied(selection.key)
@@ -53,7 +61,7 @@ export function LineMenu({ selection, content, onCopied, onClose }: {
   const ask = () => {
     const text = question.trim()
     if (!text) return
-    askAgent({ text, fullPath: selection.fullPath, start: selection.start, end: selection.end, code: content })
+    askAgent({ text, fullPath: selection.fullPath, start: selection.start, end: selection.end })
     onClose()
   }
 
@@ -61,10 +69,21 @@ export function LineMenu({ selection, content, onCopied, onClose }: {
     <div
       ref={rootRef}
       style={{ left: selection.at.x, top: selection.at.y }}
-      className="fixed z-50 w-56 rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+      className={cn("fixed z-50 rounded-md border bg-popover p-1 text-popover-foreground shadow-md", asking ? "w-72" : "w-56")}
     >
-      <div className="truncate px-2 py-1 text-xs text-muted-foreground" title={selection.fullPath}>
-        {basename(selection.fullPath)}:{range}
+      <div className="flex items-center gap-1 py-1 pr-0.5 pl-2">
+        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={selection.fullPath}>
+          {basename(selection.fullPath)}:{range}
+        </span>
+        <button
+          type="button"
+          title="Close"
+          aria-label="Close"
+          onClick={onClose}
+          className="shrink-0 rounded-sm p-0.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+        >
+          <X size={12} />
+        </button>
       </div>
       <button type="button" className={itemCls} onClick={() => copy(`${selection.fullPath}:${range}`)}>
         <ClipboardCopy size={13} className="shrink-0 text-muted-foreground" />
@@ -80,19 +99,21 @@ export function LineMenu({ selection, content, onCopied, onClose }: {
       </button>
       {asking && (
         <div className="p-1">
-          <input
+          <textarea
             ref={inputRef}
             value={question}
+            rows={3}
             onChange={e => setQuestion(e.target.value)}
             onKeyDown={e => {
               e.stopPropagation()
-              if (e.key !== "Enter") return
+              if (e.key !== "Enter" || e.shiftKey) return
               e.preventDefault()
               ask()
             }}
             placeholder="What should the agent do?"
-            className="h-7 w-full rounded-sm border border-border bg-background px-2 text-xs outline-none placeholder:text-muted-foreground focus:border-ring"
+            className="max-h-40 min-h-16 w-full resize-none overflow-auto rounded-sm border border-border bg-background px-2 py-1 text-xs outline-none placeholder:text-muted-foreground focus:border-ring"
           />
+          <p className="px-1 pt-1 text-[10px] text-muted-foreground">Enter to send · Shift+Enter for a new line</p>
         </div>
       )}
     </div>
