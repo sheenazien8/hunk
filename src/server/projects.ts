@@ -3,7 +3,7 @@ import path from "path"
 import { randomUUID } from "crypto"
 import { readFile, realpath, rename, stat, unlink, writeFile } from "fs/promises"
 import type { Project, ProjectInput } from "@/lib/git/types"
-import { invalidateProjects, parseProjects, projectsPath, trimSlash } from "./config"
+import { canonicalDir, invalidateProjects, parseProjects, projectsPath, trimSlash } from "./config"
 import { HttpError } from "./http"
 import { writeTarget } from "./settings"
 
@@ -43,7 +43,7 @@ async function resolveProjectDir(dir: unknown): Promise<string> {
   return trimSlash(target)
 }
 
-const sameDir = (a: string, b: string) => path.resolve(a) === path.resolve(b)
+const sameDir = (a: string, b: string) => canonicalDir(a) === canonicalDir(b)
 
 function serialize(projects: Project[]): string {
   return JSON.stringify({ projects }, null, 2) + "\n"

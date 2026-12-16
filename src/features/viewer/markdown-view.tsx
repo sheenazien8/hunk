@@ -49,7 +49,7 @@ function SearchableText({ content, fullPath, query, caseSensitive, matchIndex }:
 
   return (
     <>
-      <NumberedCode lineCount={lines.length} fullPath={fullPath}>
+      <NumberedCode lines={lines} fullPath={fullPath}>
         {lineSegments.map((segments, i) => (
           <span key={i} className="block h-5 whitespace-pre">
             <HighlightSegments segments={segments} />

@@ -18,7 +18,7 @@ describe("unifiedDiff", () => {
     expect(diff.split("\n")[0]).toBe("@@ -2,7 +2,7 @@")
     const hunks = parseDiff(diff)
     expect(hunks).toHaveLength(1)
-    expect(hunks[0].lines.filter(l => l.type === "remove").map(l => l.content)).toEqual(["-5"])
+    expect(hunks[0].lines.filter(l => l.type === "remove").map(l => l.content)).toEqual(["5"])
     expect(hunks[0].lines.find(l => l.type === "add")?.newLineNo).toBe(5)
   })
 

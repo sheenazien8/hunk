@@ -1,6 +1,7 @@
-import { useMemo } from "react"
+import { useMemo, type MouseEvent } from "react"
 import { Check } from "lucide-react"
-import { copyTitleFor, useCopyRange } from "@/features/clipboard/use-copy-range"
+import { LineMenu } from "@/features/clipboard/line-menu"
+import { useCopyRange } from "@/features/clipboard/use-copy-range"
 import { findMatches, highlightChunks, type HighlightSegment } from "@/features/find/find"
 import { HighlightSegments, ScrollToActiveMatch } from "@/features/find/highlight-segments"
 import { parseDiff } from "@/lib/git/parse-diff"
@@ -18,7 +19,7 @@ export function DiffView({ raw, view, fullPath, findQuery, findCaseSensitive, fi
   fullPath: string
 }) {
   const hunks = useMemo(() => parseDiff(raw), [raw])
-  const { copiedKey, anchor, click, rangePreview, setHover } = useCopyRange(fullPath)
+  const { copiedKey, markCopied, anchor, click, rangePreview, setHover, menu, cancel } = useCopyRange(fullPath)
   const findActive = !!(findQuery && findMatchIndex !== undefined)
 
   // Find runs over the diff as displayed: each hunk header followed by its
@@ -79,11 +80,11 @@ export function DiffView({ raw, view, fullPath, findQuery, findCaseSensitive, fi
                   : ""
               const content = highlighted ? <HighlightSegments segments={highlighted[hi].lines[li]} /> : line.content
               const rowProps = {
-                title: copyTitleFor(fullPath, anchor, lineNo ?? 0),
-                onClick: () => click(lineNo, key),
+                onClick: (e: MouseEvent) => click(lineNo, key, { x: e.clientX, y: e.clientY }),
                 onMouseEnter: () => setHover(lineNo ?? null),
               }
               const check = <Check size={12} className="inline-block align-middle" />
+              const prefix = line.type === "add" ? "+" : line.type === "remove" ? "-" : " "
 
               if (view === "split") {
                 const shown = line.type === "add" ? undefined : line.oldLineNo
@@ -93,13 +94,12 @@ export function DiffView({ raw, view, fullPath, findQuery, findCaseSensitive, fi
                     <td className={cn("w-10 select-none border-r border-border bg-muted text-right text-xs text-muted-foreground pr-1", numCls)}>
                       {copied ? check : isAnchor ? lineNo : shown ?? ""}
                     </td>
-                    <td className={cn("whitespace-pre pl-1", contentBg)}>{content}</td>
+                    <td className={cn("whitespace-pre pl-1", contentBg)}>{prefix}{content}</td>
                   </tr>
                 )
               }
 
               const bg = line.type === "add" ? addBg : line.type === "remove" ? removeBg : ctxText
-              const prefix = line.type === "add" ? "+" : line.type === "remove" ? "-" : " "
               return (
                 <tr key={li} {...rowProps} className={cn("cursor-pointer", bg)}>
                   <td className={cn("w-12 select-none border-r border-border text-right pr-2", numCls || "text-muted-foreground")}>
@@ -114,6 +114,23 @@ export function DiffView({ raw, view, fullPath, findQuery, findCaseSensitive, fi
         </table>
       ))}
       {findActive && <ScrollToActiveMatch index={findMatchIndex} />}
+      {menu && (
+        <LineMenu
+          selection={menu}
+          // Old and new numbering overlap in a diff, so the rows themselves
+          // decide the content: every displayed line numbered in the range.
+          content={hunks
+            .flatMap(hunk => hunk.lines)
+            .filter(line => {
+              const n = line.type === "remove" ? line.oldLineNo : line.newLineNo
+              return n != null && n >= menu.start && n <= menu.end
+            })
+            .map(line => line.content)
+            .join("\n")}
+          onCopied={markCopied}
+          onClose={cancel}
+        />
+      )}
     </div>
   )
 }
