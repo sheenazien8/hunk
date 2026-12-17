@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ConfirmDialog, useConfirm } from "@/components/ui/confirm-dialog"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { AgentFrame, useAgentPanel } from "@/features/agent/agent-frame"
+import { TerminalFrame } from "@/features/terminal/terminal-frame"
+import { useTerminalPanel } from "@/features/terminal/use-terminal-panel"
 import { AgentPanel } from "@/features/agent/agent-panel"
 import { useAgent } from "@/features/agent/use-agent"
 import { DeleteBranchDialog } from "@/features/branches/branch-dialogs"
@@ -388,6 +390,7 @@ export function HunkApp() {
   }), [repoPath, projectDir, isDark])
 
   const agentPanel = useAgentPanel()
+  const terminalPanel = useTerminalPanel()
   const repoFiles = useMemo(() => mentionableFiles(status.allFiles), [status.allFiles])
   const changedFiles = useMemo(() => [...new Set(status.files.map(f => f.path))], [status.files])
   const quickOpen = useQuickOpen()
@@ -717,6 +720,7 @@ export function HunkApp() {
     closeFind: find.close,
     toggleSidebar: sidebar.toggle,
     toggleAgent: agentPanel.toggle,
+    toggleTerminal: terminalPanel.toggle,
     save: editing.saveFile,
     paletteOpen: quickOpen.open || search.open,
     openQuickOpen: quickOpen.show,
@@ -884,6 +888,8 @@ export function HunkApp() {
           onToggleSidebar={sidebar.toggle}
           agentOpen={agentPanel.visible}
           onToggleAgent={agentPanel.toggle}
+          terminalOpen={terminalPanel.visible}
+          onToggleTerminal={terminalPanel.toggle}
           onOpenMobileSidebar={() => sidebar.setMobileOpen(true)}
           onQuickOpen={quickOpen.show}
           onSearch={search.show}
@@ -930,6 +936,8 @@ export function HunkApp() {
           </main>
           <AgentFrame
             panel={agentPanel}
+            terminalOpen={terminalPanel.visible}
+            terminal={<TerminalFrame panel={terminalPanel} repo={repoPath} />}
             render={onNavigate => (
               <AgentPanel
                 agent={agent}

@@ -22,6 +22,11 @@ const serwist = new Serwist({
       matcher: ({ sameOrigin, url: { pathname } }) => sameOrigin && pathname.startsWith("/api/acp/"),
       handler: new NetworkOnly(),
     },
+    // Terminal: an endless stream of bytes, never cacheable.
+    {
+      matcher: ({ sameOrigin, url: { pathname } }) => sameOrigin && pathname.startsWith("/api/terminal"),
+      handler: new NetworkOnly(),
+    },
     {
       matcher: ({ sameOrigin, url: { pathname } }) => sameOrigin && pathname.startsWith("/api/git/raw"),
       handler: new NetworkOnly(),
