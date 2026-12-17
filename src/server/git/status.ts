@@ -7,7 +7,9 @@ import { git } from "./exec"
 
 export async function getStatus(repo: string): Promise<StatusResponse> {
   const [status, branch, head, operation] = await Promise.all([
-    git(repo, ["status", "--porcelain", "--branch", "-uall"]),
+    // -z: NUL-separated records, no C-quoting of paths with spaces. The
+    // parser (and parseBranchHeader) expect that format.
+    git(repo, ["status", "--porcelain", "-z", "--branch", "-uall"]),
     git(repo, ["branch", "--show-current"]),
     // Exits 128 before the first commit.
     git(repo, ["log", "-1", "--format=%H%n%s"], { okExitCodes: [128] }),

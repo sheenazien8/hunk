@@ -78,20 +78,18 @@ function IconTip({ tip, children }: { tip: string; children: ReactNode }) {
 // One segment of the Split / Unified / Raw control.
 function ViewToggle({ label, active, onClick, children }: { label: string; active: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <IconTip tip={label}>
-      <button
-        type="button"
-        aria-label={label}
-        aria-pressed={active}
-        onClick={onClick}
-        className={cn(
-          "flex h-6 w-6 items-center justify-center rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-        )}
-      >
-        {children}
-      </button>
-    </IconTip>
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "flex h-6 w-6 items-center justify-center rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+      )}
+    >
+      {children}
+    </button>
   )
 }
 
@@ -222,33 +220,29 @@ export function ViewerPanel({ active, repoPath, fullPath, conflicted, busyAction
               )}
               {fileTools && !editing && !resolving && (!active.fromAll || isPreview) && (
                 <>
-                  <IconTip tip={active.staged ? "Discard staged changes" : "Discard changes"}>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                      aria-label={active.staged ? "Discard staged changes" : "Discard changes"}
-                      disabled={!!busyAction}
-                      onClick={() => on.discard(active)}
-                    >
-                      <RotateCcw size={13} />
-                    </Button>
-                  </IconTip>
-                  <IconTip tip={active.staged ? "Unstage this file" : "Stage this file"}>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-7 gap-1 px-2"
-                      aria-label={active.staged ? "Unstage this file" : "Stage this file"}
-                      disabled={!!busyAction}
-                      onClick={() => on.toggleStaged(active)}
-                    >
-                      {busyAction === "add" || busyAction === "unstage"
-                        ? <RefreshCw size={13} className="animate-spin" />
-                        : active.staged ? <Minus size={13} /> : <Plus size={13} />}
-                      <span className="hidden sm:inline">{active.staged ? "Unstage" : "Stage"}</span>
-                    </Button>
-                  </IconTip>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                    aria-label={active.staged ? "Discard staged changes" : "Discard changes"}
+                    disabled={!!busyAction}
+                    onClick={() => on.discard(active)}
+                  >
+                    <RotateCcw size={13} />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 gap-1 px-2"
+                    aria-label={active.staged ? "Unstage this file" : "Stage this file"}
+                    disabled={!!busyAction}
+                    onClick={() => on.toggleStaged(active)}
+                  >
+                    {busyAction === "add" || busyAction === "unstage"
+                      ? <RefreshCw size={13} className="animate-spin" />
+                      : active.staged ? <Minus size={13} /> : <Plus size={13} />}
+                    <span className="hidden sm:inline">{active.staged ? "Unstage" : "Stage"}</span>
+                  </Button>
                   {!isPreview && (
                     <div role="group" aria-label="Diff view" className="flex items-center rounded-md border border-border p-0.5">
                       <ViewToggle label="Split" active={active.viewMode === "split"} onClick={() => on.setViewMode(active, "split")}>
@@ -265,25 +259,21 @@ export function ViewerPanel({ active, repoPath, fullPath, conflicted, busyAction
                 </>
               )}
               {editing && (
-                <IconTip tip="Cancel editing">
-                  <Button variant="outline" size="icon" className="h-7 w-7" aria-label="Cancel editing" onClick={on.toggleEdit}>
-                    <X size={13} />
-                  </Button>
-                </IconTip>
+                <Button variant="outline" size="icon" className="h-7 w-7" aria-label="Cancel editing" onClick={on.toggleEdit}>
+                  <X size={13} />
+                </Button>
               )}
               {fileTools && !editing && !resolving && !isPreview && (
-                <IconTip tip="Search in file (Ctrl/Cmd+F)">
-                  <Button
-                    variant={active.findOpen ? "default" : "ghost"}
-                    size="icon"
-                    className="h-7 w-7"
-                    aria-label="Search in file"
-                    aria-pressed={!!active.findOpen}
-                    onClick={on.toggleFind}
-                  >
-                    <Search size={13} />
-                  </Button>
-                </IconTip>
+                <Button
+                  variant={active.findOpen ? "default" : "ghost"}
+                  size="icon"
+                  className="h-7 w-7"
+                  aria-label="Search in file"
+                  aria-pressed={!!active.findOpen}
+                  onClick={on.toggleFind}
+                >
+                  <Search size={13} />
+                </Button>
               )}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

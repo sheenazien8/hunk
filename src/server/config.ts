@@ -1,6 +1,6 @@
 import "server-only"
 import path from "path"
-import { readFileSync, statSync } from "fs"
+import { readFileSync, realpathSync, statSync } from "fs"
 import { readFile } from "fs/promises"
 import { loadSettings } from "./settings"
 
@@ -62,9 +62,25 @@ export function defaultRepo(): string {
   return listProjects()[0]?.dir ?? ""
 }
 
+// Symlink-insensitive path identity; falls back to the lexical path when the
+// directory can't be resolved.
+export function canonicalDir(dir: string): string {
+  const resolved = path.resolve(dir)
+  try {
+    return realpathSync(resolved)
+  } catch {
+    return resolved
+  }
+}
+
+/**
+ * The listed project for a repo directory, matched by real path: git reports
+ * the resolved path of a worktree, while projects.json may list the same
+ * directory through a symlink (e.g. /DATA -> /mnt/storage).
+ */
 export function findProject(repo: string): Project | undefined {
-  const resolved = path.resolve(repo)
-  return listProjects().find(p => path.resolve(p.dir) === resolved)
+  const target = canonicalDir(repo)
+  return listProjects().find(p => canonicalDir(p.dir) === target)
 }
 
 // Escape hatch for opening repos that aren't listed in projects.json.

@@ -59,7 +59,7 @@ export function BlameView({ blame, file, fullPath, onOpenCommit, ...find }: Find
   onOpenCommit: (sha: string) => void
 }) {
   const content = useMemo(() => blameContent(blame), [blame])
-  const { html, lineCount, lineHtml } = useHighlightedLines(content, file, find)
+  const { html, lines, lineHtml } = useHighlightedLines(content, file, find)
   // Each line's position within its run of same-commit lines.
   const offsets = useMemo(() => {
     const result: number[] = []
@@ -86,7 +86,7 @@ export function BlameView({ blame, file, fullPath, onOpenCommit, ...find }: Find
           ))}
         </div>
         <div className="min-w-0 flex-1">
-          <NumberedCode lineCount={lineCount} fullPath={fullPath}>
+          <NumberedCode lines={lines} fullPath={fullPath}>
             <HighlightedBody html={html} lineHtml={lineHtml} />
           </NumberedCode>
         </div>

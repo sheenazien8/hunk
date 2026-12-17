@@ -34,24 +34,35 @@ export interface BranchHeader {
 //   ## No commits yet on main             unborn ("Initial commit on" in old git)
 //   ## HEAD (no branch)                   detached
 // Branch names can't contain "..", so "..." always separates the upstream.
+// Records are newline-separated, or NUL-separated with `git status -z`.
 export function parseBranchHeader(output: string): BranchHeader {
-  const line = output.split("\n").find(l => l.startsWith("## ")) ?? ""
+  const line = output.split(/[\n\0]/).find(l => l.startsWith("## ")) ?? ""
   const m = /^## (?:.*?)\.\.\.(\S+)(?: \[(.*)\])?$/.exec(line)
   if (!m) return { ahead: 0, behind: 0 }
   const track = m[2] ?? ""
   return { upstream: m[1], ...parseTrack(track), ...(track === "gone" ? { gone: true } : {}) }
 }
 
-// Parses `git status --porcelain` (v1) output, with or without the --branch
-// header line.
+function isRename(c: string): boolean {
+  return c === "R" || c === "C"
+}
+
+// Parses `git status --porcelain -z` (v1) output, with or without the --branch
+// header record. -z is required: the line-oriented format C-quotes any path
+// containing a space ("docs/a b.pdf"), and those quotes then leak into every
+// path we hand to git and the file system.
 export function parseStatus(output: string): GitFile[] {
   const files: GitFile[] = []
+  const records = output.split("\0").filter(Boolean)
 
-  for (const line of output.split("\n").filter(Boolean)) {
-    if (line.startsWith("## ")) continue
-    const index = line[0]
-    const worktree = line[1]
-    const path = line.slice(3)
+  for (let i = 0; i < records.length; i++) {
+    const record = records[i]
+    if (record.startsWith("## ")) continue
+    const index = record[0]
+    const worktree = record[1]
+    const path = record.slice(3)
+    // A rename/copy record is followed by the path it came from.
+    const from = isRename(index) || isRename(worktree) ? records[++i] : undefined
 
     if (index === "?" && worktree === "?") {
       files.push({ path, status: "untracked", staged: false })
@@ -63,20 +74,17 @@ export function parseStatus(output: string): GitFile[] {
       continue
     }
 
-    const [renameFrom, newPath] = path.split(" -> ")
-    const filePath = newPath || path
-
     // A file can have both staged and unstaged changes ("MM", "AM", …) —
     // emit one entry per side so the UI can show them in separate sections.
     if (index !== " ") {
-      files.push({ path: filePath, status: indexStatus(index), staged: true, oldPath: newPath ? renameFrom : undefined })
+      files.push({ path, status: indexStatus(index), staged: true, oldPath: from })
     }
     if (worktree !== " ") {
       files.push({
-        path: filePath,
+        path,
         status: worktreeStatus(worktree),
         staged: false,
-        oldPath: index !== " " || !newPath ? undefined : renameFrom,
+        oldPath: index === " " ? from : undefined,
       })
     }
   }

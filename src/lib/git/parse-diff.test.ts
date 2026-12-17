@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { parseDiff } from "./parse-diff"
 
 describe("parseDiff", () => {
-  it("parses hunks with line numbers and ignores the trailing newline", () => {
+  it("parses hunks with line numbers, without the diff marker, and ignores the trailing newline", () => {
     const raw = [
       "diff --git a/a.txt b/a.txt",
       "--- a/a.txt",
@@ -19,10 +19,10 @@ describe("parseDiff", () => {
     expect(hunks).toHaveLength(1)
     expect(hunks[0].header).toBe("@@ -1,3 +1,3 @@")
     expect(hunks[0].lines).toEqual([
-      { type: "context", content: " one", oldLineNo: 1, newLineNo: 1 },
-      { type: "remove", content: "-two", oldLineNo: 2 },
-      { type: "add", content: "+TWO", newLineNo: 2 },
-      { type: "context", content: " three", oldLineNo: 3, newLineNo: 3 },
+      { type: "context", content: "one", oldLineNo: 1, newLineNo: 1 },
+      { type: "remove", content: "two", oldLineNo: 2 },
+      { type: "add", content: "TWO", newLineNo: 2 },
+      { type: "context", content: "three", oldLineNo: 3, newLineNo: 3 },
     ])
   })
 
