@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 
 FROM node:22-alpine AS base
-RUN corepack enable && apk add --no-cache git
+# python3/make/g++ build node-pty (the terminal's pty) from source on alpine.
+RUN corepack enable && apk add --no-cache git python3 make g++
 
 # ---- deps ----
 FROM base AS deps

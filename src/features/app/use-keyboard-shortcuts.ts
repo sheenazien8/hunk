@@ -10,6 +10,7 @@ interface Shortcuts {
   closeFind: () => void
   toggleSidebar: () => void
   toggleAgent: () => void
+  toggleTerminal: () => void
   save: () => void
   // Quick Open / Search in files: while one is open it handles its own keys.
   paletteOpen: boolean
@@ -26,6 +27,7 @@ interface Shortcuts {
 //   Ctrl/Cmd+F        find in file (not while editing)
 //   Ctrl/Cmd+B        toggle the sidebar (VS Code muscle memory)
 //   Ctrl/Cmd+I        toggle the agent panel
+//   Ctrl+`            toggle the terminal
 //   Ctrl/Cmd+Alt+N    new file (in the sidebar's target folder)
 //   Ctrl/Cmd+,        settings
 //   Ctrl/Cmd+S        save while editing (or resolving conflicts)
@@ -40,7 +42,7 @@ export function useKeyboardShortcuts(shortcuts: Shortcuts) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const { active, entries, activate, requestClose, openFind, closeFind, toggleSidebar, toggleAgent, save, paletteOpen, openQuickOpen, openSearch, newFile, openSettings } = ref.current
+      const { active, entries, activate, requestClose, openFind, closeFind, toggleSidebar, toggleAgent, toggleTerminal, save, paletteOpen, openQuickOpen, openSearch, newFile, openSettings } = ref.current
       if (paletteOpen) return
       if (e.key === "Escape") {
         if (active?.findOpen) {
@@ -74,6 +76,9 @@ export function useKeyboardShortcuts(shortcuts: Shortcuts) {
       } else if (key === "i" && !e.shiftKey && !e.altKey) {
         e.preventDefault()
         toggleAgent()
+      } else if (e.code === "Backquote") {
+        e.preventDefault()
+        toggleTerminal()
       } else if (key === "s") {
         // Also saves conflict resolutions (dirty without edit mode).
         if (active?.editMode || active?.dirty) {

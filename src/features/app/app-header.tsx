@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { Bot, Check, Menu, MoreHorizontal, PanelLeft, Puzzle, RefreshCw, Search, TextSearch, TriangleAlert, X } from "lucide-react"
+import { Bot, Check, Menu, MoreHorizontal, PanelLeft, PanelBottom, Puzzle, RefreshCw, Search, Terminal, TextSearch, TriangleAlert, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -67,6 +67,8 @@ export function AppHeader(props: {
   onToggleSidebar: () => void
   agentOpen: boolean
   onToggleAgent: () => void
+  terminalOpen: boolean
+  onToggleTerminal: () => void
   onOpenMobileSidebar: () => void
   onQuickOpen: () => void
   onSearch: () => void
@@ -104,6 +106,18 @@ export function AppHeader(props: {
               <Search size={16} />
             </Button>
           </IconTip>
+          <IconTip tip="Terminal (Ctrl+`)">
+            <Button
+              variant={props.terminalOpen ? "default" : "outline"}
+              size="icon"
+              className="h-9 w-9"
+              aria-label="Terminal"
+              aria-pressed={props.terminalOpen}
+              onClick={props.onToggleTerminal}
+            >
+              <Terminal size={16} />
+            </Button>
+          </IconTip>
           <IconTip tip="Agent (Ctrl+I)">
             <Button
               variant={props.agentOpen ? "default" : "outline"}
@@ -132,6 +146,10 @@ export function AppHeader(props: {
             <DropdownMenuItem onSelect={props.onQuickOpen}>
               <Search size={14} />
               Go to file
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={props.onToggleTerminal}>
+              <PanelBottom size={14} />
+              Terminal
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={props.onToggleAgent}>
               <Bot size={14} />

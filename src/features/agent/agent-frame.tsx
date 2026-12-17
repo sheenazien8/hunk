@@ -112,13 +112,18 @@ export function useAgentPanel() {
 export type AgentPanelState = ReturnType<typeof useAgentPanel>
 
 // `render` gets the callback to run after opening a file from the chat
-// (closes the mobile sheet so the file is visible).
-export function AgentFrame({ panel, render }: {
+// (closes the mobile sheet so the file is visible). `terminal` is stacked
+// under the chat in the same right-hand column, so the terminal never takes
+// width from the file viewer; `terminalOpen` keeps that column visible when
+// only the terminal is open.
+export function AgentFrame({ panel, terminal, terminalOpen = false, render }: {
   panel: AgentPanelState
+  terminal?: ReactNode
+  terminalOpen?: boolean
   render: (onNavigate: () => void) => ReactNode
 }) {
   if (panel.isDesktop) {
-    if (!panel.open) return null
+    if (!panel.open && !terminalOpen) return null
     return (
       <>
         {/* Drag handle: resize the agent panel (double-click resets width) */}
@@ -132,18 +137,22 @@ export function AgentFrame({ panel, render }: {
           )}
         />
         <aside className="flex max-w-[70vw] shrink-0 flex-col" style={{ width: panel.width }}>
-          {render(() => {})}
+          {panel.open && <div className="flex min-h-0 flex-1 flex-col">{render(() => {})}</div>}
+          {terminal}
         </aside>
       </>
     )
   }
   return (
-    <Sheet open={panel.mobileOpen} onOpenChange={panel.setMobileOpen}>
-      <SheetContent side="right" showCloseButton={false} className="w-full gap-0 p-0 sm:max-w-md">
-        <SheetTitle className="sr-only">Agent</SheetTitle>
-        <SheetDescription className="sr-only">Chat with the coding agent</SheetDescription>
-        {render(() => panel.setMobileOpen(false))}
-      </SheetContent>
-    </Sheet>
+    <>
+      <Sheet open={panel.mobileOpen} onOpenChange={panel.setMobileOpen}>
+        <SheetContent side="right" showCloseButton={false} className="w-full gap-0 p-0 sm:max-w-md">
+          <SheetTitle className="sr-only">Agent</SheetTitle>
+          <SheetDescription className="sr-only">Chat with the coding agent</SheetDescription>
+          {render(() => panel.setMobileOpen(false))}
+        </SheetContent>
+      </Sheet>
+      {terminal}
+    </>
   )
 }
