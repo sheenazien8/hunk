@@ -21,12 +21,15 @@ function subscribeDesktop(onChange: () => void) {
   return () => mq.removeEventListener("change", onChange)
 }
 
-// Bottom dock below the viewer. Desktop persists both open state and height;
-// mobile is a full-height sheet that always starts closed.
+// Dock under the agent chat. `visible` mounts it (a pty lives as long as it is
+// mounted), `expanded` is minimize/restore — collapsing keeps the pty running
+// and only shrinks the dock to its title bar. Desktop persists both; mobile
+// starts closed and remembers nothing.
 export function useTerminalPanel() {
   const isDesktop = useSyncExternalStore(subscribeDesktop, () => window.matchMedia(DESKTOP_QUERY).matches, () => true)
   const [open, setOpen] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
   const [height, setHeight] = useState(DEFAULT_HEIGHT)
   const [isResizing, setIsResizing] = useState(false)
 
@@ -51,14 +54,28 @@ export function useTerminalPanel() {
     } catch {}
   }, [open])
 
+  const visible = isDesktop ? open : mobileOpen
+
+  // Show it when hidden, minimize/restore it when it is already up.
   const toggle = useCallback(() => {
-    if (window.matchMedia(DESKTOP_QUERY).matches) setOpen(o => !o)
-    else setMobileOpen(o => !o)
-  }, [])
+    const desktop = window.matchMedia(DESKTOP_QUERY).matches
+    const up = desktop ? open : mobileOpen
+    if (!up) {
+      if (desktop) setOpen(true)
+      else setMobileOpen(true)
+      setCollapsed(false)
+      return
+    }
+    setCollapsed(c => !c)
+  }, [open, mobileOpen])
+
+  const collapse = useCallback(() => setCollapsed(true), [])
+  const expand = useCallback(() => setCollapsed(false), [])
 
   const close = useCallback(() => {
     setOpen(false)
     setMobileOpen(false)
+    setCollapsed(false)
   }, [])
 
   const startResize = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
@@ -71,6 +88,7 @@ export function useTerminalPanel() {
     document.body.style.cursor = "row-resize"
     const onMove = (ev: PointerEvent) => {
       current = clampTerminalHeight(startHeight + startY - ev.clientY, window.innerHeight)
+      setCollapsed(false)
       setHeight(current)
     }
     const onUp = () => {
@@ -95,7 +113,8 @@ export function useTerminalPanel() {
   }, [])
 
   return {
-    isDesktop, open, mobileOpen, setMobileOpen, visible: isDesktop ? open : mobileOpen,
+    isDesktop, open, mobileOpen, setMobileOpen, visible, collapsed, collapse, expand,
+    expanded: visible && !collapsed,
     toggle, close, height, isResizing, startResize, resetHeight,
   }
 }
