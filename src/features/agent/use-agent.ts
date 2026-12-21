@@ -251,6 +251,7 @@ export function useAgent(repo: string, enabled: boolean, onFilesChanged: () => v
     resume,
     send,
     cancel: () => act({ action: "cancel" }),
+    cancelSubagent: (subagentId: string) => act({ action: "cancel", subagentId }),
     runShell,
     stopShell: (shellId: string) => act({ action: "shellStop", shellId }),
     answer: (requestId: string, optionId: string | null) => act({ action: "permission", requestId, optionId }),

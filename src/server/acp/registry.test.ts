@@ -488,3 +488,55 @@ describe("shell commands", () => {
     }
   })
 })
+
+describe("subagent sessions", () => {
+  it("announces children, routes their traffic and their permissions", async () => {
+    const repo = repoDir("subagents")
+    const parent = getSession(await openSession(repo, "fake"))
+    const done = waitFor(parent, isTurnEnd)
+    await runAction(parent, { action: "prompt", text: "subagent" })
+    const events = await done
+
+    const announces = events.flatMap(e => (e.type === "update" && e.update.sessionUpdate === "subagent_update" ? [e.update] : []))
+    expect(announces.map(a => a.sessionId).slice(0, 2)).toEqual(["kid-a", "kid-b"])
+    expect(announces.map(a => a.title).slice(0, 2)).toEqual(["Explore", "Review"])
+    expect(parent.children.get("kid-a")?.state).toBe("idle")
+    expect(parent.children.get("kid-a")?.stopReason).toBe("end_turn")
+    expect(parent.children.get("kid-b")?.state).toBe("running")
+    expect(parent.children.get("kid-b")?.canCancel).toBe(true)
+
+    const mirrored = events.flatMap(e => (e.type === "subagent_event" ? [e] : []))
+    expect(mirrored.some(e => e.subagentId === "kid-a" && e.event.type === "update")).toBe(true)
+    expect(mirrored.some(e => e.subagentId === "kid-b" && e.event.type === "permission_request")).toBe(true)
+
+    expect((await listLiveSessions(repo, "fake")).map(s => s.sessionId)).toEqual([parent.id])
+
+    const request = mirrored.flatMap(e => (e.event.type === "permission_request" ? [e.event] : []))[0]
+    expect(request).toBeDefined()
+    const answered = waitFor(parent, e => e.type === "subagent_event" && e.subagentId === "kid-b" && e.event.type === "permission_resolved")
+    await runAction(parent, { action: "permission", subagentId: "kid-b", requestId: request.requestId, optionId: "yes" })
+    expect((await answered).at(-1)).toMatchObject({ subagentId: "kid-b", event: { optionId: "yes" } })
+  })
+
+  it("cancels one child only, and refuses unknown ones", async () => {
+    const repo = repoDir("subagents-cancel")
+    const parent = getSession(await openSession(repo, "fake"))
+    await runAction(parent, { action: "prompt", text: "subagent" })
+    await waitFor(parent, e => e.type === "turn_end")
+    const childSession = getSession("kid-b")
+    expect(childSession.parentId).toBe(parent.id)
+    await runAction(parent, { action: "cancel", subagentId: "kid-b" })
+    await expect(runAction(parent, { action: "cancel", subagentId: "nope" })).rejects.toThrow(/No such subagent/)
+    expect(parent.children.get("kid-a")?.title).toBe("Explore")
+  })
+})
+
+describe("unknown session updates", () => {
+  it("keeps the session alive when the agent sends an update this SDK doesn't know", async () => {
+    const session = getSession(await openSession(repoDir("unknown-update"), "fake"))
+    const done = waitFor(session, isTurnEnd)
+    await runAction(session, { action: "prompt", text: "unknown-update" })
+    await done
+    expect(session.connected).toBe(true)
+  })
+})

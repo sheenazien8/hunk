@@ -268,3 +268,92 @@ describe("terminal snapshots", () => {
     expect(items[0].kind === "tool" && items[0].terminals).toBeUndefined()
   })
 })
+
+describe("subagents", () => {
+  const announce = (sessionId: string, extra: Record<string, unknown> = {}): AcpEvent =>
+    ({ type: "update", update: { sessionUpdate: "subagent_update", sessionId, title: sessionId, ...extra } } as AcpEvent)
+
+  it("creates one card per child and patches it in place", () => {
+    const items = run([
+      announce("kid-a", { state: { state: "running" }, capabilities: { cancel: {} } }),
+      announce("kid-a", { state: { state: "idle", stopReason: "end_turn" } }),
+    ])
+    expect(items).toHaveLength(1)
+    expect(items[0]).toMatchObject({ kind: "subagent", subagentId: "kid-a", state: "idle", stopReason: "end_turn", canCancel: true })
+  })
+
+  it("nests the child's mirrored events inside its card", () => {
+    const items = run([
+      announce("kid-a", { state: { state: "running" } }),
+      { type: "subagent_event", subagentId: "kid-a", event: chunk("agent_message_chunk", "scanning") },
+      { type: "subagent_event", subagentId: "kid-a", event: { type: "update", update: { sessionUpdate: "tool_call", toolCallId: "k1", title: "Read", kind: "read", status: "completed" } } },
+    ])
+    const card = items[0]
+    expect(card.kind).toBe("subagent")
+    if (card.kind !== "subagent") return
+    expect(card.child.items.map(i => i.kind)).toEqual(["agent", "tool"])
+  })
+
+  it("does not nest events for a child it never announced", () => {
+    const items = run([{ type: "subagent_event", subagentId: "ghost", event: chunk("agent_message_chunk", "x") }])
+    expect(items).toEqual([])
+  })
+
+  it("shows a session message from a child in the child's card, others as a bubble", () => {
+    const items = run([
+      announce("kid-a", { state: { state: "running" } }),
+      { type: "update", update: { sessionUpdate: "session_message", messageId: "m1", senderSessionId: "kid-a", content: [{ type: "text", text: "found 3 files" }] } } as AcpEvent,
+      { type: "update", update: { sessionUpdate: "session_message", messageId: "m2", senderSessionId: "outside", content: [{ type: "text", text: "hello" }] } } as AcpEvent,
+    ])
+    const card = items[0]
+    expect(card.kind === "subagent" && card.child.items.map(i => i.kind)).toEqual(["agent"])
+    expect(items[1]).toMatchObject({ kind: "agent", text: "hello" })
+  })
+
+  it("clears the state when an announcement sends null", () => {
+    const items = run([announce("kid-a", { state: { state: "running" } }), announce("kid-a", { state: null })])
+    expect(items[0]).toMatchObject({ state: "unknown", stopReason: null })
+  })
+})
+
+describe("subagent tool adapters (agents with no ACP subagents)", () => {
+  const ompCall = (id = "c1"): AcpEvent => ({
+    type: "update",
+    update: {
+      sessionUpdate: "tool_call",
+      toolCallId: id,
+      title: "task",
+      kind: "other",
+      status: "pending",
+      rawInput: { context: "repo", tasks: [{ name: "CountTs", agent: "scout", task: "count" }, { name: "ReadPlan", agent: "scout" }] },
+    },
+  } as AcpEvent)
+  const ompUpdate = (id = "c1", extra: Record<string, unknown> = {}): AcpEvent => ({
+    type: "update",
+    update: { sessionUpdate: "tool_call_update", toolCallId: id, status: "in_progress", ...extra },
+  } as AcpEvent)
+
+  it("turns oh-my-pi's task call into one card per named agent", () => {
+    const items = run([ompCall()])
+    const cards = items.filter(i => i.kind === "subagent")
+    expect(cards.map(c => (c.kind === "subagent" ? c.subagentId : ""))).toEqual(["omp:CountTs", "omp:ReadPlan"])
+    expect(cards[0]).toMatchObject({ title: "CountTs", description: "scout", state: "running", canCancel: false })
+    expect(items.some(i => i.kind === "tool")).toBe(true)
+  })
+
+  it("follows the progress payloads to idle, and reports failure", () => {
+    const items = run([
+      ompCall(),
+      ompUpdate("c1", { rawOutput: { details: { progress: [{ id: "CountTs", status: "running" }, { id: "ReadPlan", status: "running" }] } } }),
+      ompUpdate("c1", { rawOutput: { details: { progress: [{ id: "CountTs", status: "completed" }, { id: "ReadPlan", status: "failed" }], results: [{}] } } }),
+    ])
+    const byId = new Map(items.filter(i => i.kind === "subagent").map(i => (i.kind === "subagent" ? [i.subagentId, i] : ["", i])))
+    expect(byId.get("omp:CountTs")).toMatchObject({ state: "idle", stopReason: "end_turn", error: null })
+    expect(byId.get("omp:ReadPlan")).toMatchObject({ state: "idle", stopReason: "error", error: "failed" })
+  })
+
+  it("claims only the tool titles its adapter lists", () => {
+    const items = run([{ type: "update", update: { sessionUpdate: "tool_call", toolCallId: "x", title: "grep", kind: "other", status: "pending", rawInput: { tasks: [{ name: "A" }] } } } as AcpEvent])
+    expect(items.filter(i => i.kind === "subagent")).toEqual([])
+  })
+})

@@ -14,6 +14,7 @@ let nextId = 1
 const running = new Map()
 // Per-session settings: a model select, a boolean, and a legacy mode list.
 const settings = new Map()
+let clientSubagents = false
 
 function configOptions(s) {
   return [
@@ -27,7 +28,8 @@ const MODES = [{ id: "ask", name: "Ask" }, { id: "code", name: "Code" }]
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=="
 
 const agent = conn => ({
-  async initialize() {
+  async initialize({ clientCapabilities }) {
+    clientSubagents = !!clientCapabilities?.subagents
     return {
       protocolVersion: PROTOCOL_VERSION,
       agentCapabilities: { loadSession: true, sessionCapabilities: { list: {} }, promptCapabilities: { image: !process.cwd().endsWith("/noimg") && !process.env.FAKE_NO_IMAGES } },
@@ -191,6 +193,52 @@ const agent = conn => ({
         },
       })
       await update({ sessionUpdate: "tool_call_update", toolCallId: "q1", status: res.action === "accept" ? "completed" : "failed" })
+      return { stopReason: "end_turn" }
+    }
+    if (text === "unknown-update") {
+      process.stdout.write(JSON.stringify({ jsonrpc: "2.0", method: "session/update", params: { sessionId, update: { sessionUpdate: "subagent_spawned", subagentSessionId: "c1", name: "n", task: "t", capabilities: {} } } }) + "\n")
+      await new Promise(r => setTimeout(r, 200))
+      await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "still here" } })
+      return { stopReason: "end_turn" }
+    }
+    if (text === "subagent") {
+      if (!clientSubagents) {
+        await update({ sessionUpdate: "tool_call", toolCallId: "delegate", title: "Task", kind: "other", status: "completed" })
+        return { stopReason: "end_turn" }
+      }
+      const kids = ["kid-a", "kid-b"]
+      for (const [n, kid] of kids.entries()) {
+        await update({
+          sessionUpdate: "subagent_update",
+          sessionId: kid,
+          title: n === 0 ? "Explore" : "Review",
+          description: n === 0 ? "Look around" : "Read the diff",
+          capabilities: { cancel: {} },
+          state: { state: "running" },
+        })
+      }
+      const kidUpdate = (kid, u) => conn.sessionUpdate({ sessionId: kid, update: u })
+      await kidUpdate("kid-a", { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "scanning" } })
+      await kidUpdate("kid-b", {
+        sessionUpdate: "tool_call",
+        toolCallId: "k1",
+        title: "Read b.txt",
+        kind: "read",
+        status: "in_progress",
+      })
+      void conn.requestPermission({
+        sessionId: "kid-b",
+        toolCall: { toolCallId: "k1", title: "Read b.txt", kind: "read", status: "pending" },
+        options: [
+          { optionId: "yes", name: "Allow", kind: "allow_once" },
+          { optionId: "no", name: "Reject", kind: "reject_once" },
+        ],
+      }).then(res => {
+        const ok = res.outcome.outcome === "selected" && res.outcome.optionId === "yes"
+        return kidUpdate("kid-b", { sessionUpdate: "tool_call_update", toolCallId: "k1", status: ok ? "completed" : "failed" })
+      })
+      await update({ sessionUpdate: "subagent_update", sessionId: "kid-a", state: { state: "idle", stopReason: "end_turn" } })
+      await update({ sessionUpdate: "session_message", messageId: "m1", senderSessionId: "kid-a", content: [{ type: "text", text: "found 3 files" }] })
       return { stopReason: "end_turn" }
     }
     await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Hel" } })
