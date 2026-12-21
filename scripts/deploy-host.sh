@@ -16,10 +16,12 @@ cp -r .next/static "$standalone/.next/"
 
 # server.js chdirs into .next/standalone and reads these at runtime; point them
 # at the repo copies so edits apply without a rebuild.
-# settings.json is written from the UI: create it here so writes land in the
-# repo copy (they follow the link) instead of a file the next build wipes.
+# settings.json and projects.json are written from the UI: create them here so
+# writes land in the repo copy (they follow the link) instead of a file the next
+# build wipes.
 [ -e settings.json ] || echo '{}' > settings.json
-for f in acp.config.json ignore.config.json plugins.json settings.json; do
+[ -e projects.json ] || echo '{ "projects": [] }' > projects.json
+for f in acp.config.json ignore.config.json plugins.json settings.json projects.json; do
   [ -e "$f" ] && ln -sfn "$root/$f" "$standalone/$f"
 done
 

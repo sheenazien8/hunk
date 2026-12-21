@@ -29,7 +29,7 @@ RUN addgroup -S nodejs && adduser -S nextjs -G nodejs
 # Agent chat (docs/plan/22): the ACP agent runs inside this container, so its
 # shell tools only see what is installed here (git, bash, ripgrep, node).
 # Add a project's toolchain (php, go, …) here if the agent should use it.
-ARG CLAUDE_AGENT_ACP_VERSION=0.81.1
+ARG CLAUDE_AGENT_ACP_VERSION=0.118.1
 ARG PI_CODING_AGENT_VERSION=0.87.1
 ARG PI_ACP_VERSION=0.0.33
 RUN apk add --no-cache bash ripgrep fd \

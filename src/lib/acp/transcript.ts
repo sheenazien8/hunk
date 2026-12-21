@@ -1,6 +1,7 @@
-import type { PermissionOption, PlanEntry, StopReason, ToolCallContent, ToolCallLocation, ToolCallStatus, ToolKind } from "@agentclientprotocol/sdk"
+import type { ContentBlock, PermissionOption, PlanEntry, SessionUpdate, StopReason, ToolCallContent, ToolCallLocation, ToolCallStatus, ToolKind } from "@agentclientprotocol/sdk"
 import type { ChatImage } from "./images"
-import type { AcpEvent, SeqEvent, SessionConfig, SessionState, ShellResult, TerminalSnapshot } from "./types"
+import type { AcpEvent, SeqEvent, SessionConfig, SessionState, ShellResult, SubagentInfo, TerminalSnapshot } from "./types"
+import { adapterForTitle, childIdsOf, foldSubagentUpdate } from "./subagents"
 import { parseElicitationSchema, type QuestionItem } from "./elicitation"
 
 export * from "./elicitation"
@@ -21,6 +22,7 @@ export type ChatItem =
       content: ToolCallContent[]
       locations: ToolCallLocation[]
       rawInput?: unknown
+      rawOutput?: unknown
       // Latest output of the terminal(s) this tool call references, keyed by
       // the terminalId of its `terminal` content; only set when the agent
       // reported output for them.
@@ -52,6 +54,18 @@ export type ChatItem =
       // Set once the command has finished
       result: ShellResult | null
     }
+  | {
+      kind: "subagent"
+      id: string
+      subagentId: string
+      title: string
+      description: string | null
+      state: SubagentInfo["state"]
+      stopReason: string | null
+      error: string | null
+      canCancel: boolean
+      child: Transcript
+    }
 
 export interface Transcript {
   items: ChatItem[]
@@ -65,6 +79,7 @@ export interface Transcript {
   // terminalId → the tool call whose `terminal` content references it, so
   // snapshots know which item to attach to.
   terminalTools: Map<string, string>
+  subagentTools: Map<string, string[]>
 }
 
 export function emptyTranscript(): Transcript {
@@ -75,6 +90,7 @@ export function emptyTranscript(): Transcript {
     lastSeq: 0,
     terminals: new Map(),
     terminalTools: new Map(),
+    subagentTools: new Map(),
   }
 }
 
@@ -88,6 +104,7 @@ export function applyEvents(t: Transcript, events: SeqEvent[]): Transcript {
   let lastSeq = t.lastSeq
   const terminalTools = new Map(t.terminalTools)
   const terminals = new Map(t.terminals)
+  const subagentTools = new Map(t.subagentTools)
 
   const last = () => items[items.length - 1]
   const replaceLast = (item: ChatItem) => {
@@ -117,6 +134,55 @@ export function applyEvents(t: Transcript, events: SeqEvent[]): Transcript {
     items = items.filter(item => item.kind !== "plan")
     items.push({ kind: "plan", id, entries, markdown })
   }
+
+  const subagentIndex = (subagentId: string) =>
+    indexWhere(item => item.kind === "subagent" && item.subagentId === subagentId)
+
+  const upsertSubagent = (subagentId: string, patch: Partial<Extract<ChatItem, { kind: "subagent" }>>, id: string) => {
+    const i = subagentIndex(subagentId)
+    const prev = i >= 0 ? (items[i] as Extract<ChatItem, { kind: "subagent" }>) : undefined
+    const next: Extract<ChatItem, { kind: "subagent" }> = {
+      kind: "subagent",
+      id: prev?.id ?? id,
+      subagentId,
+      title: prev?.title ?? subagentId.slice(0, 8),
+      description: prev?.description ?? null,
+      state: prev?.state ?? "unknown",
+      stopReason: prev?.stopReason ?? null,
+      error: prev?.error ?? null,
+      canCancel: prev?.canCancel ?? false,
+      child: prev?.child ?? emptyTranscript(),
+      ...patch,
+    }
+    for (const key of Object.keys(patch) as (keyof typeof patch)[]) {
+      if (patch[key] !== undefined) continue
+      if (prev && prev[key] !== undefined) (next as Record<string, unknown>)[key] = prev[key]
+      else delete (next as Record<string, unknown>)[key]
+    }
+    if (i >= 0) items[i] = next
+    else items.push(next)
+  }
+
+  const appendToChild = (card: Extract<ChatItem, { kind: "subagent" }>, side: "user" | "agent", text: string) => {
+    const child = applyEvents(card.child, [
+      { seq: 0, event: side === "user" ? { type: "user_prompt", text } : { type: "update", update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text } } as SessionUpdate } },
+    ])
+    const i = subagentIndex(card.subagentId)
+    if (i >= 0) items[i] = { ...card, child }
+  }
+
+  const messageText = (content: ContentBlock[] | null | undefined) =>
+    (content ?? []).map(c => (c.type === "text" ? c.text : c.type === "resource_link" ? c.name : "")).filter(Boolean).join("\n")
+
+  const toInfo = (card: Extract<ChatItem, { kind: "subagent" }>): SubagentInfo => ({
+    subagentId: card.subagentId,
+    title: card.title,
+    description: card.description,
+    state: card.state,
+    stopReason: card.stopReason,
+    error: card.error,
+    canCancel: card.canCancel,
+  })
 
   for (const { seq, event } of events) {
     if (event.type !== "reset") lastSeq = Math.max(lastSeq, seq)
@@ -214,6 +280,13 @@ export function applyEvents(t: Transcript, events: SeqEvent[]): Transcript {
         }
         break
       }
+      case "subagent_event": {
+        const i = subagentIndex(event.subagentId)
+        if (i < 0) break
+        const card = items[i] as Extract<ChatItem, { kind: "subagent" }>
+        items[i] = { ...card, child: applyEvents(card.child, [{ seq: event.event.type === "reset" ? 0 : seq, event: event.event }]) }
+        break
+      }
       case "update": {
         const u = event.update
         switch (u.sessionUpdate) {
@@ -260,6 +333,14 @@ export function applyEvents(t: Transcript, events: SeqEvent[]): Transcript {
             }
             if (i >= 0) items[i] = item
             else items.push(item)
+            const adapter = adapterForTitle(u.title)
+            if (adapter) {
+              const ops = adapter.announce(u)
+              if (ops.length > 0) {
+                subagentTools.set(u.toolCallId, childIdsOf(ops))
+                for (const op of ops) upsertSubagent(op.subagentId, op.patch, `${id}-${op.subagentId}`)
+              }
+            }
             break
           }
           case "tool_call_update": {
@@ -289,6 +370,12 @@ export function applyEvents(t: Transcript, events: SeqEvent[]): Transcript {
               content: u.content ?? prev.content,
               locations: u.locations ?? prev.locations,
               rawInput: u.rawInput ?? prev.rawInput,
+              ...(u.rawOutput !== undefined && { rawOutput: u.rawOutput }),
+            }
+            const known = subagentTools.get(u.toolCallId)
+            const progressAdapter = adapterForTitle(prev.title)
+            if (known?.length && progressAdapter) {
+              for (const op of progressAdapter.progress({ rawOutput: u.rawOutput }, known)) upsertSubagent(op.subagentId, op.patch, `${id}-${op.subagentId}`)
             }
             break
           }
@@ -314,6 +401,30 @@ export function applyEvents(t: Transcript, events: SeqEvent[]): Transcript {
           case "notice":
             items.push({ kind: "notice", id, severity: u.severity, title: u.title, description: u.description ?? undefined })
             break
+          case "subagent_update": {
+            upsertSubagent(u.sessionId, foldSubagentUpdate(items[subagentIndex(u.sessionId)]
+              ? toInfo(items[subagentIndex(u.sessionId)] as Extract<ChatItem, { kind: "subagent" }>)
+              : null, u), id)
+            break
+          }
+          case "session_message": {
+            const childId = u.recipientSessionId ?? u.senderSessionId ?? null
+            const text = messageText(u.content)
+            if (!text) break
+            if (childId && subagentIndex(childId) >= 0) {
+              const card = items[subagentIndex(childId)] as Extract<ChatItem, { kind: "subagent" }>
+              appendToChild(card, u.recipientSessionId ? "user" : "agent", text)
+            } else {
+              items.push({ kind: u.senderSessionId ? "agent" : "user", id, text, messageId: u.messageId })
+            }
+            break
+          }
+          case "session_message_chunk": {
+            const c = u.content
+            const text = c.type === "text" ? c.text : c.type === "resource_link" ? c.name : ""
+            if (text) appendChunk("agent", { text }, u.messageId ?? undefined, id)
+            break
+          }
           default:
             break
         }
@@ -321,7 +432,7 @@ export function applyEvents(t: Transcript, events: SeqEvent[]): Transcript {
       }
     }
   }
-  return { items, state, config, lastSeq, terminals, terminalTools }
+  return { items, state, config, lastSeq, terminals, terminalTools, subagentTools }
 }
 
 export function applyEvent(t: Transcript, event: AcpEvent, seq: number): Transcript {
@@ -353,9 +464,17 @@ export interface AgentEdit {
 // Paths come from the tool calls' diff content and locations; a diff with no
 // old text is a new file.
 export function agentEdits(items: ChatItem[], repo: string): AgentEdit[] {
+  const flat: ChatItem[] = []
+  const walk = (list: ChatItem[]) => {
+    for (const item of list) {
+      flat.push(item)
+      if (item.kind === "subagent") walk(item.child.items)
+    }
+  }
+  walk(items)
   const at = new Map<string, number>()
   const edits: AgentEdit[] = []
-  for (const item of items) {
+  for (const item of flat) {
     if (item.kind !== "tool" || !touchesFiles(item.toolKind)) continue
     const paths: string[] = []
     let added = false

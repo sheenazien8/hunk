@@ -120,7 +120,7 @@ export class AgentProcess {
           // terminal: the agent may embed terminal refs and send terminal
           // output patches; Hunk only displays them (no terminal/\* client
           // methods are implemented — the agent owns its processes).
-          clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: true, elicitation: { form: {} }, _meta: { terminal: CLIENT_TERMINAL_META } },
+          clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: true, elicitation: { form: {} }, subagents: {}, _meta: { terminal: CLIENT_TERMINAL_META } },
           clientInfo: { name: "hunk", version: "0.1.0" },
         }),
         startFailed,

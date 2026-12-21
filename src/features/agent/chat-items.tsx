@@ -4,7 +4,7 @@ import rehypeHighlight from "rehype-highlight"
 import remarkGfm from "remark-gfm"
 import type { ElicitationContentValue, ToolCallContent, ToolKind } from "@agentclientprotocol/sdk"
 import {
-  AlertTriangle, Brain, Check, ChevronRight, Circle, CircleDot, Copy, EyeOff, FileEdit, FileSearch, Globe, HelpCircle, Info,
+  AlertTriangle, Bot, Brain, Check, ChevronRight, Circle, CircleDot, Copy, EyeOff, FileEdit, FileSearch, Globe, HelpCircle, Info,
   Loader2, ShieldQuestion, Square, SquareTerminal, Trash2, Wrench, X, Zap,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -18,21 +18,41 @@ import { cn } from "@/lib/utils"
 
 const MAX_RAW = 4000
 
-const proseCls = "prose prose-sm dark:prose-invert max-w-none break-words prose-pre:my-2 prose-pre:p-0 prose-pre:bg-transparent prose-code:before:content-none prose-code:after:content-none prose-p:my-1.5"
+const proseCls = "prose prose-sm dark:prose-invert max-w-none break-words prose-pre:my-2 prose-pre:p-0 prose-pre:bg-transparent prose-code:before:content-none prose-code:after:content-none prose-p:my-1.5 prose-table:my-2"
+
+const mdComponents = {
+  table: ({ children }: { children?: ReactNode }) => (
+    <div className="max-w-full overflow-x-auto">
+      <table className="w-full table-auto">{children}</table>
+    </div>
+  ),
+  td: ({ children }: { children?: ReactNode }) => (
+    <td className="min-w-32 break-words align-top">{children}</td>
+  ),
+  th: ({ children }: { children?: ReactNode }) => (
+    <th className="min-w-32 break-words align-top">{children}</th>
+  ),
+}
 
 function AgentMarkdown({ text }: { text: string }) {
   return (
     <div className={proseCls}>
-      <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]}>{text}</Markdown>
+      <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]} components={mdComponents}>{text}</Markdown>
     </div>
   )
 }
 
-function Row({ label, border, children }: { label: string; border: string; children: ReactNode }) {
+function Bubble({ side, label, children }: { side: "user" | "agent"; label: string; children: ReactNode }) {
+  const user = side === "user"
   return (
-    <div className={cn("border-l-2 pl-3", border)}>
-      <div className="mb-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
-      {children}
+    <div className={cn("flex flex-col gap-0.5", user ? "items-end" : "items-start")}>
+      <div className="px-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className={cn(
+        "min-w-0 rounded-lg border px-3 py-2",
+        user ? "max-w-[85%] rounded-br-sm border-primary/40 bg-primary/10" : "w-full rounded-bl-sm border-border bg-card",
+      )}>
+        {children}
+      </div>
     </div>
   )
 }
@@ -515,33 +535,103 @@ function QuestionBlock({ item, onAnswer }: { item: QuestionItem; onAnswer: (elic
   )
 }
 
-export const ChatItemView = memo(function ChatItemView({ item, repo, onOpenFile, onAnswer, onAnswerElicitation, onStopShell }: {
+function SubagentBlock({ item, repo, onOpenFile, onAnswer, onAnswerElicitation, onStopShell, onCancel }: {
+  item: Extract<ChatItem, { kind: "subagent" }>
+  repo: string
+  onOpenFile: (file: string) => void
+  onAnswer: (requestId: string, optionId: string | null) => void
+  onAnswerElicitation: (elicitId: string, response: "accept" | "decline" | "cancel", answers?: Record<string, ElicitationContentValue>) => void
+  onStopShell: (shellId: string) => void
+  onCancel?: (subagentId: string) => void
+}) {
+  const child = item.child
+  const pending = child.items.some(i => (i.kind === "permission" || i.kind === "question") && i.status === "pending")
+  const [toggled, setToggled] = useState<boolean | null>(null)
+  const active = item.state === "running" || item.state === "requires_action" || pending
+  const open = toggled ?? active
+  const tools = child.items.filter(i => i.kind === "tool").length
+
+  const status = item.state === "running"
+    ? <><Loader2 size={14} className="shrink-0 animate-spin text-primary" aria-label="running" /><span className="shrink-0 text-[10px] text-muted-foreground">working{tools > 0 ? ` · ${tools} ${tools === 1 ? "tool" : "tools"}` : ""}</span></>
+    : item.state === "requires_action" || pending
+      ? <><HelpCircle size={14} className="shrink-0 text-primary" aria-label="needs input" /><span className="shrink-0 text-[10px] text-primary">needs input</span></>
+      : item.state === "idle"
+        ? item.error
+          ? <><X size={14} className="shrink-0 text-destructive" aria-label="failed" /><span className="shrink-0 text-[10px] text-destructive">failed</span></>
+          : <><Check size={14} className="shrink-0 text-green-600 dark:text-green-400" aria-label="done" /><span className="shrink-0 text-[10px] text-muted-foreground">{item.stopReason === "end_turn" || !item.stopReason ? "done" : item.stopReason.replace(/_/g, " ")}</span></>
+        : <><Circle size={12} className="shrink-0 text-muted-foreground" aria-label="unknown" /><span className="shrink-0 text-[10px] text-muted-foreground">unknown</span></>
+
+  return (
+    <div className="rounded-md border border-border bg-card">
+      <div className="flex min-w-0 items-center gap-2 px-2 py-1.5 text-xs">
+        <button type="button" onClick={() => setToggled(!open)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+          <ChevronRight size={14} className={cn("shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
+          <Bot size={14} className="shrink-0 text-muted-foreground" />
+          <span className="min-w-0 truncate font-medium" title={item.description ?? item.title}>{item.title}</span>
+        </button>
+        {status}
+        {active && item.canCancel && onCancel && (
+          <button type="button" title="Stop this subagent" className="shrink-0 text-muted-foreground hover:text-foreground" onClick={() => onCancel(item.subagentId)}>
+            <Square size={12} />
+          </button>
+        )}
+      </div>
+      {item.description && <div className="px-2 pb-1 text-[11px] text-muted-foreground">{item.description}</div>}
+      {item.error && <div className="mx-2 mb-1 rounded bg-destructive/10 px-2 py-1 text-[11px] text-destructive">{item.error}</div>}
+      {open && (
+        <div className="space-y-3 border-t border-border p-2">
+          {child.items.length === 0 ? (
+            <div className="text-xs text-muted-foreground">{active ? "Waiting for output…" : "No output."}</div>
+          ) : (
+            child.items.map(it => (
+              <ChatItemView
+                key={it.id}
+                item={it}
+                repo={repo}
+                onOpenFile={onOpenFile}
+                onAnswer={onAnswer}
+                onAnswerElicitation={onAnswerElicitation}
+                onStopShell={onStopShell}
+                onCancelSubagent={onCancel}
+              />
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export const ChatItemView = memo(function ChatItemView({ item, repo, onOpenFile, onAnswer, onAnswerElicitation, onStopShell, onCancelSubagent }: {
   item: ChatItem
   repo: string
   onOpenFile: (file: string) => void
   onAnswer: (requestId: string, optionId: string | null) => void
   onAnswerElicitation: (elicitId: string, response: "accept" | "decline" | "cancel", answers?: Record<string, ElicitationContentValue>) => void
   onStopShell: (shellId: string) => void
+  onCancelSubagent?: (subagentId: string) => void
 }) {
   switch (item.kind) {
     case "user":
       return (
-        <Row label="You" border="border-primary">
+        <Bubble side="user" label="You">
           {item.text && <div className="whitespace-pre-wrap break-words text-sm">{item.text}</div>}
           <ImageList images={item.images} alt="Attached image" />
-        </Row>
+        </Bubble>
       )
     case "agent":
       return (
-        <Row label="Agent" border="border-border">
+        <Bubble side="agent" label="Agent">
           {item.text && <AgentMarkdown text={item.text} />}
           <ImageList images={item.images} alt="Agent image" />
-        </Row>
+        </Bubble>
       )
     case "thought":
       return <ThoughtBlock text={item.text} images={item.images} />
     case "tool":
       return <ToolBlock item={item} repo={repo} onOpenFile={onOpenFile} />
+    case "subagent":
+      return <SubagentBlock item={item} repo={repo} onOpenFile={onOpenFile} onAnswer={onAnswer} onAnswerElicitation={onAnswerElicitation} onStopShell={onStopShell} onCancel={onCancelSubagent} />
     case "plan":
       return <PlanBlock item={item} />
     case "shell":

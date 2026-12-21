@@ -108,10 +108,23 @@ export type AcpEvent =
   // Latest known output of an agent terminal (one event per output update,
   // replacing the previous snapshot for that terminalId in the transcript).
   | { type: "terminal_snapshot"; terminal: TerminalSnapshot }
+  | { type: "subagent_event"; subagentId: string; event: AcpEvent }
 
 export interface SeqEvent {
   seq: number
   event: AcpEvent
+}
+
+export type SubagentState = "running" | "requires_action" | "idle" | "unknown"
+
+export interface SubagentInfo {
+  subagentId: string
+  title: string
+  description: string | null
+  state: SubagentState
+  stopReason: string | null
+  error: string | null
+  canCancel: boolean
 }
 
 export interface AgentSessionSummary {
@@ -123,6 +136,7 @@ export interface AgentSessionSummary {
   live: boolean
   busy: boolean
   updatedAt?: string
+  parentId?: string
 }
 
 // `scope=live`: sessions attached in the server (instant, never starts the
@@ -147,13 +161,14 @@ export type AcpAction =
   // `files`: repo-relative paths mentioned with @, sent as resource links;
   // `images`: attached images, sent as image blocks
   | { action: "prompt"; text: string; files?: string[]; images?: ChatImage[] }
-  | { action: "cancel" }
-  | { action: "permission"; requestId: string; optionId: string | null }
+  | { action: "cancel"; subagentId?: string }
+  | { action: "permission"; requestId: string; optionId: string | null; subagentId?: string }
   | {
       action: "elicitation"
       elicitId: string
       response: "accept" | "decline" | "cancel"
       answers?: Record<string, ElicitationAnswer>
+      subagentId?: string
     }
   | { action: "autoApprove"; enabled: boolean }
   | { action: "setConfig"; configId: string; value: string | boolean }

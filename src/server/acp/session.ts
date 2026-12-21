@@ -18,7 +18,7 @@ import {
 } from "@agentclientprotocol/sdk"
 import { autoApproveOption } from "@/lib/acp/permissions"
 import { tailBytes, type TerminalBuffer, type TerminalPatch } from "@/lib/acp/terminal"
-import type { AcpEvent, ElicitationAnswer, SeqEvent, SessionConfig, SessionState, ShellResult, TerminalSnapshot } from "@/lib/acp/types"
+import type { AcpEvent, ElicitationAnswer, SeqEvent, SessionConfig, SessionState, ShellResult, SubagentInfo, TerminalSnapshot } from "@/lib/acp/types"
 
 // Older events are dropped past this; a client that reconnects from before
 // the oldest one gets a reset + full replay of what's left.
@@ -60,6 +60,9 @@ export class AgentSession {
   updatedAt = new Date()
   config: SessionConfig = { configOptions: [], modes: null, usage: null }
   shell: RunningShell | null = null
+  parentId: string | null = null
+  subagent: SubagentInfo | null = null
+  children = new Map<string, SubagentInfo>()
   // Variables exported by the user's `!export NAME=...` commands, carried
   // into every later command in this session.
   shellVars: Record<string, string> = {}
@@ -97,7 +100,10 @@ export class AgentSession {
     if (this.events.length > MAX_EVENTS) this.events.splice(0, this.events.length - MAX_EVENTS)
     this.updatedAt = new Date()
     for (const sub of this.subscribers) sub.send(entry)
+    this.mirror?.(bounded.event)
   }
+
+  mirror: ((event: AcpEvent) => void) | null = null
 
   // Live-only event: streamed to whoever is connected, not logged. It
   // reuses the current seq so Last-Event-ID resumes stay correct.

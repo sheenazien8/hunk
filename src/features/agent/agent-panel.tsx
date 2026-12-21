@@ -38,7 +38,13 @@ function Messages({ agent, repo, onOpenFile }: { agent: Agent; repo: string; onO
     setShowJump(!near)
   }
 
-  const waiting = items.some(i => i.kind === "permission" && i.status === "pending") || items.some(i => i.kind === "question" && i.status === "pending")
+  const waiting = items.some(i =>
+    (i.kind === "permission" && i.status === "pending") ||
+    (i.kind === "question" && i.status === "pending") ||
+    (i.kind === "subagent" && i.child.items.some(c => (c.kind === "permission" || c.kind === "question") && c.status === "pending")),
+  )
+
+  const runningKids = items.filter(i => i.kind === "subagent" && (i.state === "running" || i.state === "requires_action"))
 
   return (
     <div className="relative min-h-0 flex-1">
@@ -57,11 +63,19 @@ function Messages({ agent, repo, onOpenFile }: { agent: Agent; repo: string; onO
             onAnswer={agent.answer}
             onAnswerElicitation={agent.answerElicitation}
             onStopShell={agent.stopShell}
+            onCancelSubagent={agent.cancelSubagent}
           />
         ))}
         {state.busy && !waiting && (
           <div className="flex items-center gap-2 text-xs text-muted-foreground" role="status" aria-live="polite">
             <Loader2 size={14} className="animate-spin" /> Working…
+          </div>
+        )}
+        {runningKids.length > 0 && (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground" role="status" aria-live="polite">
+            <Loader2 size={14} className="animate-spin text-primary" />
+            {runningKids.length} sub{runningKids.length === 1 ? "agent" : "agents"} running
+            {runningKids.length > 0 && <span className="min-w-0 truncate">· {runningKids.map(k => (k.kind === "subagent" ? k.title : "")).join(", ")}</span>}
           </div>
         )}
       </div>

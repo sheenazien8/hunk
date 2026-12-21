@@ -10,8 +10,27 @@ import { resolveInRepo } from "../repo"
 import { AgentProcess } from "./agent-process"
 import { findAgent, type AgentConfig } from "./config"
 import { AgentSession, DEFAULT_TITLE } from "./session"
+import { foldSubagentUpdate } from "@/lib/acp/subagents"
 import { terminalPatches } from "./terminal-updates"
 import { runShell, shellContext, shellLimits, stopShell } from "./shell"
+
+
+function registerSubagent(parent: AgentSession, childId: string): AgentSession {
+  const existing = registry.sessions.get(childId)
+  if (existing) return existing
+  const child = new AgentSession(childId, parent.agentId, parent.repo)
+  child.parentId = parent.id
+  child.autoApprove = parent.autoApprove
+  child.images = parent.images
+  child.subagent = { subagentId: childId, title: childId.slice(0, 8), description: null, state: "unknown", stopReason: null, error: null, canCancel: false }
+  child.mirror = event => {
+    if (event.type === "state") return
+    parent.push({ type: "subagent_event", subagentId: childId, event })
+  }
+  registry.sessions.set(childId, child)
+  announcedChildren.add(childId)
+  return child
+}
 
 // Bridges one agent session update into its session: known metadata is
 // tracked (title, config), terminal payloads fold into the per-terminal
@@ -19,6 +38,16 @@ import { runShell, shellContext, shellLimits, stopShell } from "./shell"
 // goes through: the tool call must stay in the transcript for the terminal
 // to render into.
 export function handleSessionUpdate(session: AgentSession, u: SessionUpdate) {
+  if (u.sessionUpdate === "subagent_update") {
+    const info = foldSubagentUpdate(session.children.get(u.sessionId) ?? null, u)
+    session.children.set(u.sessionId, info)
+    const child = registerSubagent(session, u.sessionId)
+    child.subagent = info
+    child.busy = info.state === "running" || info.state === "requires_action"
+    child.title = info.title
+    session.push({ type: "update", update: u })
+    return
+  }
   if (u.sessionUpdate === "session_info_update" && u.title) session.setTitle(u.title)
   session.trackConfig(u)
   const patches = terminalPatches(u)
@@ -72,6 +101,12 @@ if (!registry.reaper) {
 
 const processKey = (agentId: string, repo: string) => `${agentId}\0${repo}`
 
+const announcedChildren = new Set<string>()
+
+function isSubagentSession(sessionId: string) {
+  return announcedChildren.has(sessionId)
+}
+
 function sessionsOf(proc: AgentProcess) {
   return [...registry.sessions.values()].filter(s => s.agentId === proc.agent.id && s.repo === proc.repo)
 }
@@ -107,6 +142,8 @@ async function getProcess(agent: AgentConfig, repo: string): Promise<AgentProces
         if (session.agentId !== agent.id || session.repo !== repo) continue
         session.disconnect(reason)
         registry.sessions.delete(session.id)
+        announcedChildren.delete(session.id)
+        if (session.parentId) registry.sessions.get(session.parentId)?.children.delete(session.id)
       }
     },
   }, env))
@@ -140,14 +177,14 @@ export function getSession(sessionId: string | null | undefined): AgentSession {
 }
 
 function summary(s: AgentSession): AgentSessionSummary {
-  return { sessionId: s.id, agentId: s.agentId, title: s.title, live: true, busy: s.busy, updatedAt: s.updatedAt.toISOString() }
+  return { sessionId: s.id, agentId: s.agentId, title: s.title, live: true, busy: s.busy, updatedAt: s.updatedAt.toISOString(), ...(s.parentId && { parentId: s.parentId }) }
 }
 
 // Sessions attached here for the repo, newest first. Never starts the agent.
 export async function listLiveSessions(repo: string, agentId: string | null): Promise<AgentSessionSummary[]> {
   const agent = await findAgent(agentId)
   return [...registry.sessions.values()]
-    .filter(s => s.repo === repo && s.agentId === agent.id)
+    .filter(s => s.repo === repo && s.agentId === agent.id && !s.parentId)
     .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
     .map(summary)
 }
@@ -180,7 +217,7 @@ export async function listPastSessions(repo: string, agentId: string | null, cur
   const end = offset + PAGE_SIZE
   const sessions = list.items
     .slice(offset, end)
-    .filter(s => !registry.sessions.has(s.sessionId))
+    .filter(s => !registry.sessions.has(s.sessionId) && !isSubagentSession(s.sessionId))
     .map(s => ({ sessionId: s.sessionId, agentId: agent.id, title: s.title || s.sessionId.slice(0, 8), live: false, busy: false, updatedAt: s.updatedAt ?? undefined }))
   const nextCursor = end < list.items.length || !list.done ? String(end) : null
   return { sessions, nextCursor }
@@ -361,22 +398,43 @@ async function cancel(session: AgentSession) {
   await proc.connection.cancel({ sessionId: session.id })
 }
 
+async function cancelSubagent(parent: AgentSession, childId: string) {
+  const info = parent.children.get(childId)
+  if (!info) throw new HttpError(404, `No such subagent: ${childId}`)
+  if (!info.canCancel) throw new HttpError(409, "This subagent can't be cancelled")
+  const child = registry.sessions.get(childId)
+  if (!child) throw new HttpError(409, "The subagent is not running here")
+  child.cancelPending()
+  const proc = await processOf(parent)
+  await proc.connection.cancel({ sessionId: childId })
+}
+
+function childOf(session: AgentSession, childId: string): AgentSession {
+  const child = session.children.has(childId) ? registry.sessions.get(childId) : undefined
+  if (!child) throw new HttpError(404, `No such subagent: ${childId}`)
+  return child
+}
+
 export async function runAction(session: AgentSession, action: AcpAction): Promise<void> {
   switch (action.action) {
     case "prompt":
       return prompt(session, action.text, action.files, action.images)
     case "cancel":
-      return cancel(session)
-    case "permission":
-      if (!session.answerPermission(action.requestId, action.optionId)) {
+      return action.subagentId ? cancelSubagent(session, action.subagentId) : cancel(session)
+    case "permission": {
+      const target = action.subagentId ? childOf(session, action.subagentId) : session
+      if (!target.answerPermission(action.requestId, action.optionId)) {
         throw new HttpError(409, "That permission request was already answered")
       }
       return
-    case "elicitation":
-      if (!session.answerElicitation(action.elicitId, action.response, action.answers)) {
+    }
+    case "elicitation": {
+      const target = action.subagentId ? childOf(session, action.subagentId) : session
+      if (!target.answerElicitation(action.elicitId, action.response, action.answers)) {
         throw new HttpError(409, "That elicitation was already answered")
       }
       return
+    }
     case "autoApprove":
       session.setAutoApprove(action.enabled)
       return
