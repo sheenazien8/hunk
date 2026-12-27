@@ -1,13 +1,11 @@
 import type { ReactNode } from "react"
-import { Bot, Check, Menu, MoreHorizontal, PanelLeft, PanelBottom, Puzzle, RefreshCw, Search, Terminal, TextSearch, TriangleAlert, X } from "lucide-react"
+import { Bot, Check, Menu, MoreHorizontal, PanelLeft, RefreshCw, Search, TextSearch, TriangleAlert, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { AccountMenu } from "@/features/auth/account-menu"
 import { HunkMark } from "@/features/app/hunk-mark"
-import { PluginMenu } from "@/features/plugins/plugin-menu"
 import type { ActionName, GitOperation } from "@/lib/git/types"
-import type { PluginInfo } from "@/lib/plugins/types"
 
 function IconTip({ tip, children }: { tip: string; children: ReactNode }) {
   return (
@@ -67,13 +65,9 @@ export function AppHeader(props: {
   onToggleSidebar: () => void
   agentOpen: boolean
   onToggleAgent: () => void
-  terminalOpen: boolean
-  onToggleTerminal: () => void
   onOpenMobileSidebar: () => void
   onQuickOpen: () => void
   onSearch: () => void
-  plugins: PluginInfo[]
-  onOpenPlugin: (id: string) => void
   operation?: GitOperation
   onContinueOperation: () => void
   onAbortOperation: () => void
@@ -95,7 +89,6 @@ export function AppHeader(props: {
         <div className="flex min-w-0 flex-1 items-center gap-1">{props.contextControls}</div>
         <div className="hidden flex-1 sm:block" />
         <div className="hidden items-center gap-2 sm:flex">
-          <PluginMenu plugins={props.plugins} onOpen={props.onOpenPlugin} />
           <IconTip tip="Search in files (Ctrl+Shift+F)">
             <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Search in files" onClick={props.onSearch}>
               <TextSearch size={16} />
@@ -104,18 +97,6 @@ export function AppHeader(props: {
           <IconTip tip="Go to file (Ctrl+P)">
             <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Go to file" onClick={props.onQuickOpen}>
               <Search size={16} />
-            </Button>
-          </IconTip>
-          <IconTip tip="Terminal (Ctrl+`)">
-            <Button
-              variant={props.terminalOpen ? "default" : "outline"}
-              size="icon"
-              className="h-9 w-9"
-              aria-label="Terminal"
-              aria-pressed={props.terminalOpen}
-              onClick={props.onToggleTerminal}
-            >
-              <Terminal size={16} />
             </Button>
           </IconTip>
           <IconTip tip="Agent (Ctrl+I)">
@@ -147,25 +128,10 @@ export function AppHeader(props: {
               <Search size={14} />
               Go to file
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={props.onToggleTerminal}>
-              <PanelBottom size={14} />
-              Terminal
-            </DropdownMenuItem>
             <DropdownMenuItem onSelect={props.onToggleAgent}>
               <Bot size={14} />
               Agent
             </DropdownMenuItem>
-            {props.plugins.length > 0 && (
-              <>
-                <DropdownMenuSeparator />
-                {props.plugins.map(p => (
-                  <DropdownMenuItem key={p.id} onSelect={() => props.onOpenPlugin(p.id)}>
-                    <Puzzle size={14} />
-                    {p.name}
-                  </DropdownMenuItem>
-                ))}
-              </>
-            )}
           </DropdownMenuContent>
         </DropdownMenu>
         <div className="sm:hidden">

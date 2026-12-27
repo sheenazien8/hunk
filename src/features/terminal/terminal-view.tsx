@@ -52,7 +52,7 @@ export function TerminalView({ repo, visible, onExit }: { repo: string; visible:
 
   const resize = useCallback(() => {
     const term = termRef.current
-    if (!term || !fitRef.current) return
+    if (!term || !fitRef.current || !hostRef.current?.clientWidth) return
     try {
       fitRef.current.fit()
     } catch {
@@ -91,8 +91,27 @@ export function TerminalView({ repo, visible, onExit }: { repo: string; visible:
     const controller = new AbortController()
     const disposal = new AbortController()
 
-    term.onData(data => {
-      if (idRef.current) void post({ id: idRef.current, type: "input", data }, disposal.signal)
+    // One request at a time: parallel ones can arrive out of order. Keys typed
+    // meanwhile go together in the next one.
+    let queued = ""
+    let sending = false
+    term.onData(async data => {
+      if (!idRef.current) return
+      queued += data
+      if (sending) return
+      sending = true
+      try {
+        while (queued && idRef.current) {
+          // The server refuses input over 64K characters.
+          const chunk = queued.slice(0, 60_000)
+          queued = queued.slice(chunk.length)
+          await post({ id: idRef.current, type: "input", data: chunk }, disposal.signal)
+        }
+      } catch {
+        queued = ""
+      } finally {
+        sending = false
+      }
     })
 
     void (async () => {

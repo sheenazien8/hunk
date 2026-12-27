@@ -98,7 +98,7 @@ export function useBuffer(repoPath: string, statusLoading: boolean, defaults: En
   // Commit tabs load the commit instead. Image and PDF tabs load their bytes
   // by URL, and a diff of a binary file is noise.
   const fetchEntry = useCallback(async (entry: BufferEntry) => {
-    if (entry.plugin) return
+    if (entry.plugin || entry.terminal) return
     inFlightRef.current.add(entry.id)
     update(entry.id, { diffLoading: true })
     try {

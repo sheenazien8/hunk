@@ -27,7 +27,7 @@ interface Shortcuts {
 //   Ctrl/Cmd+F        find in file (not while editing)
 //   Ctrl/Cmd+B        toggle the sidebar (VS Code muscle memory)
 //   Ctrl/Cmd+I        toggle the agent panel
-//   Ctrl+`            toggle the terminal
+//   Ctrl+`            jump to the terminal tab (opening one) and back
 //   Ctrl/Cmd+Alt+N    new file (in the sidebar's target folder)
 //   Ctrl/Cmd+,        settings
 //   Ctrl/Cmd+S        save while editing (or resolving conflicts)

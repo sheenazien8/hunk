@@ -94,33 +94,35 @@ export function useAgent(repo: string, enabled: boolean, onFilesChanged: () => v
     select(null)
   }, [select])
 
+  // The selected agent, loading the list first when the panel hasn't yet.
+  const resolveAgent = useCallback(async () => {
+    if (agentId) return agentId
+    const list = agents.length > 0 ? agents : await api.acp.agents()
+    if (agents.length === 0) setAgents(list)
+    const id = list.find(a => a.id === readStorage(AGENT_KEY))?.id ?? list[0]?.id
+    if (!id) throw new Error("No agent is configured")
+    setAgentId(id)
+    return id
+  }, [agentId, agents])
+
   const openSession = useCallback(async (resumeId?: string) => {
-    if (!agentId) return
     setPending("open")
     setError("")
     try {
-      const id = await api.acp.open(repo, agentId, resumeId)
+      const id = await api.acp.open(repo, await resolveAgent(), resumeId)
       select(id)
     } catch (e) {
       setError(errorText(e))
     } finally {
       setPending(null)
     }
-  }, [repo, agentId, select])
+  }, [repo, resolveAgent, select])
 
   const startTask = useCallback(async (text: string, files: string[] = []) => {
     setPending("open")
     setError("")
     try {
-      let agent = agentId
-      if (!agent) {
-        const list = agents.length > 0 ? agents : await api.acp.agents()
-        if (agents.length === 0) setAgents(list)
-        agent = list.find(a => a.id === readStorage(AGENT_KEY))?.id ?? list[0]?.id ?? ""
-        if (!agent) throw new Error("No agent is configured")
-        setAgentId(agent)
-      }
-      const id = await api.acp.open(repo, agent)
+      const id = await api.acp.open(repo, await resolveAgent())
       await api.acp.action(id, { action: "prompt", text, files })
       select(id)
       return true
@@ -130,7 +132,7 @@ export function useAgent(repo: string, enabled: boolean, onFilesChanged: () => v
     } finally {
       setPending(null)
     }
-  }, [repo, agentId, agents, select])
+  }, [repo, resolveAgent, select])
 
   // The server returns a live session as is and asks the agent to load
   // any other one (so this also revives a session whose agent exited).

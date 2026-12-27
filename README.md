@@ -107,7 +107,7 @@ A plugin is a separate web app, written in any language, that Hunk shows as an e
 }
 ```
 
-- **Opening a plugin**: the puzzle-piece button in the header lists your plugins, and each one opens as a tab. Hunk forwards `/plugins/<id>/…` to the plugin behind its own login, so a plugin needs no auth of its own.
+- **Opening a plugin**: the + button after the last tab lists your plugins under **Plugins**, and each one opens as a tab. Hunk forwards `/plugins/<id>/…` to the plugin behind its own login, so a plugin needs no auth of its own.
 - **Starting**: if `command` is set, Hunk starts the plugin on first use with `PORT` taken from `url`. Otherwise it expects something already running at `url`.
 - **Project context**: requests carry `x-hunk-repo` / `x-hunk-project` headers once Hunk has checked them against `projects.json`.
 - **Plugin pages**: they load `/hunk-plugin-sdk.js` to get the current project and theme (`hunk.onContext`), open files (`hunk.openFile(path, line)`), show toasts, and hand work to the agent (`hunk.startAgentTask(prompt, files)`). Hunk always asks you before starting an agent.

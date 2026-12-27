@@ -45,6 +45,8 @@ export interface BufferEntry {
   // Plugin tabs: the plugin id, and a counter bumped to reload its page.
   plugin?: string
   pluginNonce: number
+  // Terminal tabs: the shell's number.
+  terminal?: string
   // In-file find state, scoped to this tab.
   findOpen: boolean
   findQuery: string
@@ -63,6 +65,7 @@ export interface TabKey {
   commit?: string
   commitFile?: string
   plugin?: string
+  terminal?: string
 }
 
 // Key for a commit tab.
@@ -76,11 +79,20 @@ export function pluginTabKey(plugin: string): TabKey {
   return { file: "", staged: false, fromAll: false, plugin }
 }
 
-export function isFileTab(entry: BufferEntry) {
-  return !entry.commit && !entry.plugin
+// The lowest free shell number.
+export function nextTerminalKey(entries: BufferEntry[]): TabKey {
+  const used = new Set(entries.map(e => e.terminal))
+  let n = 1
+  while (used.has(String(n))) n++
+  return { file: "", staged: false, fromAll: false, terminal: String(n) }
 }
 
-export function makeTabId(repo: string, { file, staged, fromAll, commit, plugin }: TabKey) {
+export function isFileTab(entry: BufferEntry) {
+  return !entry.commit && !entry.plugin && !entry.terminal
+}
+
+export function makeTabId(repo: string, { file, staged, fromAll, commit, plugin, terminal }: TabKey) {
+  if (terminal) return `${repo}::terminal::${terminal}`
   if (plugin) return `${repo}::plugin::${plugin}`
   if (commit) return `${repo}::commit::${commit}`
   return `${repo}::${file}::${staged ? "s" : "u"}::${fromAll ? "a" : "d"}`
@@ -94,7 +106,7 @@ export interface EntryDefaults {
 export const DEFAULT_ENTRY: EntryDefaults = { viewMode: "split", renderMarkdown: false }
 
 export function newEntry(repo: string, key: TabKey, defaults: EntryDefaults = DEFAULT_ENTRY): BufferEntry {
-  const { file, staged, fromAll, oldPath, commit, commitFile, plugin } = key
+  const { file, staged, fromAll, oldPath, commit, commitFile, plugin, terminal } = key
   return {
     id: makeTabId(repo, key),
     file,
@@ -119,6 +131,7 @@ export function newEntry(repo: string, key: TabKey, defaults: EntryDefaults = DE
     commitFile,
     plugin,
     pluginNonce: 0,
+    terminal,
     findOpen: false,
     findQuery: "",
     findCaseSensitive: false,
@@ -157,11 +170,11 @@ export function bufferReducer(state: BufferState, action: BufferAction): BufferS
       let entries = [...state.entries, entry]
       // Soft cap: evict the oldest tab that isn't dirty, active, or the one
       // being opened. If every other tab is dirty, drop the oldest anyway to
-      // keep the strip usable.
+      // keep the strip usable. Terminals stay: evicting one kills its shell.
       if (entries.length > TAB_CAP) {
-        const evictIdx = entries.findIndex(b => !b.dirty && b.id !== state.activeId && b.id !== entry.id)
-        const dropAt = evictIdx === -1 ? 0 : evictIdx
-        entries = [...entries.slice(0, dropAt), ...entries.slice(dropAt + 1)]
+        const evictIdx = entries.findIndex(b => !b.dirty && !b.terminal && b.id !== state.activeId && b.id !== entry.id)
+        const dropAt = evictIdx === -1 ? entries.findIndex(b => !b.terminal && b.id !== entry.id) : evictIdx
+        entries = entries.filter((_, i) => i !== dropAt)
       }
       return { entries, activeId: entry.id }
     }
@@ -247,7 +260,8 @@ export function bufferReducer(state: BufferState, action: BufferAction): BufferS
 
 // --- Persistence ----------------------------------------------------------
 // Only the *list* of open tabs and the active one are persisted per repo;
-// content is always re-fetched after a reload.
+// content is always re-fetched after a reload. Terminals are left out:
+// their shells end with the page.
 
 type PersistedTab = { file: string; staged: boolean; fromAll: boolean; commit?: string; commitFile?: string; plugin?: string }
 type PersistedBuffer = { tabs: PersistedTab[]; activeId: string | null }
@@ -282,7 +296,7 @@ export function readPersistedBuffer(repo: string, defaults?: EntryDefaults): Buf
 export function writePersistedBuffer(repo: string, { entries, activeId }: BufferState) {
   try {
     const payload: PersistedBuffer = {
-      tabs: entries.map(b => ({ file: b.file, staged: b.staged, fromAll: b.fromAll, commit: b.commit, commitFile: b.commitFile, plugin: b.plugin })),
+      tabs: entries.filter(b => !b.terminal).map(b => ({ file: b.file, staged: b.staged, fromAll: b.fromAll, commit: b.commit, commitFile: b.commitFile, plugin: b.plugin })),
       activeId,
     }
     localStorage.setItem(tabsStorageKey(repo), JSON.stringify(payload))

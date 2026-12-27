@@ -7,6 +7,7 @@ import {
   committedStagedTabs,
   emptyBuffer,
   newEntry,
+  nextTerminalKey,
   pluginTabKey,
   readPersistedBuffer,
   writePersistedBuffer,
@@ -55,6 +56,17 @@ describe("bufferReducer", () => {
     expect(s.entries.map(e => e.file)).not.toContain("f1")
     expect(s.entries.map(e => e.file)).toContain("f0")
     expect(s.activeId).toBe(entry("new").id)
+  })
+
+  it("numbers terminals with the lowest free number and never evicts them", () => {
+    const open = (s: BufferState) => bufferReducer(s, { type: "open", entry: newEntry(repo, nextTerminalKey(s.entries)) })
+    let s = open(open(emptyBuffer))
+    expect(s.entries.map(e => e.terminal)).toEqual(["1", "2"])
+    s = open(bufferReducer(s, { type: "close", id: s.entries[0].id }))
+    expect(s.entries.map(e => e.terminal)).toEqual(["2", "1"])
+    for (let i = 0; i < TAB_CAP; i++) s = bufferReducer(s, { type: "open", entry: entry(`f${i}`, { dirty: true }) })
+    expect(s.entries).toHaveLength(TAB_CAP)
+    expect(s.entries.filter(e => e.terminal)).toHaveLength(2)
   })
 
   it("keys commit tabs by sha alone", () => {

@@ -4,14 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ConfirmDialog, useConfirm } from "@/components/ui/confirm-dialog"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { AgentFrame, useAgentPanel } from "@/features/agent/agent-frame"
-import { TerminalFrame } from "@/features/terminal/terminal-frame"
-import { useTerminalPanel } from "@/features/terminal/use-terminal-panel"
+import { TerminalFrames } from "@/features/terminal/terminal-frames"
 import { AgentPanel } from "@/features/agent/agent-panel"
 import { useAgent } from "@/features/agent/use-agent"
 import { DeleteBranchDialog } from "@/features/branches/branch-dialogs"
 import { BranchPicker } from "@/features/branches/branch-picker"
 import { localNameOf, useBranches } from "@/features/branches/use-branches"
-import { type BufferEntry, type TabKey, commitTabKey, committedStagedTabs, isFileTab, makeTabId, pluginTabKey } from "@/features/buffer/buffer"
+import { type BufferEntry, type TabKey, commitTabKey, committedStagedTabs, isFileTab, makeTabId, nextTerminalKey, pluginTabKey } from "@/features/buffer/buffer"
 import { CommitBar } from "@/features/buffer/commit-bar"
 import { TabBar } from "@/features/buffer/tab-bar"
 import { useBuffer } from "@/features/buffer/use-buffer"
@@ -27,17 +26,17 @@ import { useFind } from "@/features/find/use-find"
 import type { CommitActionKind, CommitActions } from "@/features/history/commit-menu"
 import { useHistory } from "@/features/history/use-history"
 import { type HostContext, PluginFrames } from "@/features/plugins/plugin-frames"
-import { PluginMenu } from "@/features/plugins/plugin-menu"
 import { usePlugins } from "@/features/plugins/use-plugins"
 import { QuickOpen } from "@/features/quick-open/quick-open"
 import { useQuickOpen } from "@/features/quick-open/use-quick-open"
 import { SearchDialog } from "@/features/search/search-dialog"
 import { useSearch } from "@/features/search/use-search"
-import { parentDir, selectionFromUrl, syncRepoToUrl } from "@/features/projects/projects"
+import { defaultRepo, parentDir, selectionFromUrl, syncRepoToUrl } from "@/features/projects/projects"
 import { ProjectDialog, RemoveProjectDialog } from "@/features/projects/project-dialogs"
 import { useProjects } from "@/features/projects/use-projects"
 import { countFilesUnder, isUnder, moveTargets, topLevelPaths } from "@/features/sidebar/file-ops"
 import { MoveDialog } from "@/features/sidebar/move-dialog"
+import { NewFileDialog } from "@/features/sidebar/new-file-dialog"
 import { SidebarContent, type SidebarTab } from "@/features/sidebar/sidebar-content"
 import { SidebarFrame } from "@/features/sidebar/sidebar-frame"
 import { useFileManager } from "@/features/sidebar/use-file-manager"
@@ -112,6 +111,7 @@ export function HunkApp() {
   const confirm = useConfirm()
   const askConfirm = confirm.ask
   const moveDialog = useDialog<string[]>()
+  const [newFileOpen, setNewFileOpen] = useState(false)
   const discardDialog = useDialog<DiscardRequest>()
   // Add-worktree dialog: open flag, prefill, and a key so each opening
   // remounts it with that prefill.
@@ -248,13 +248,13 @@ export function HunkApp() {
     if (action === "switchBranch" || (action === "createBranch" && payload?.checkout)) void worktrees.load()
     const discard = isDiscardAction(action)
     const touchesActive = !!active && (payload?.files?.includes(active.file) ?? false)
-    if (fresh && active && discard) {
+    if (fresh && active && isFileTab(active) && discard) {
       const gone = !fresh.some(f => f.path === active.file)
       if (action === "discardAll" || touchesActive || gone) buffer.close(active.id)
     }
     // Staging/unstaging the active file flips which side of it we're looking
     // at — keep the tab and update its staged flag in place.
-    if (fresh && active && !discard && action !== "delete" && action !== "move" && (action === "addAll" || action === "unstageAll" || touchesActive)) {
+    if (fresh && active && isFileTab(active) && !discard && action !== "delete" && action !== "move" && (action === "addAll" || action === "unstageAll" || touchesActive)) {
       const staged = fresh.some(f => f.path === active.file && f.staged)
       const oldPath = fresh.find(f => f.path === active.file && f.staged === staged)?.oldPath
       buffer.update(active.id, { staged, oldPath })
@@ -365,6 +365,35 @@ export function HunkApp() {
     fileManager.startCreate("file")
   }
 
+  const createFile = async (path: string) => {
+    if (await runAction("create", { path })) setNewFileOpen(false)
+  }
+
+  // --- Terminal --------------------------------------------------------------
+
+  // The tab Ctrl+` goes back to from a terminal.
+  const terminalReturnRef = useRef<string | null>(null)
+  const newTerminal = () => {
+    if (!repoPath) return
+    if (!active?.terminal) terminalReturnRef.current = buffer.activeId
+    buffer.open(nextTerminalKey(buffer.entries))
+  }
+  const toggleTerminal = () => {
+    if (active?.terminal) {
+      const others = buffer.entries.filter(e => !e.terminal)
+      const back = others.find(e => e.id === terminalReturnRef.current) ?? others.at(-1)
+      if (back) buffer.activate(back.id)
+      return
+    }
+    const last = buffer.entries.filter(e => e.terminal).at(-1)
+    if (!last) {
+      newTerminal()
+      return
+    }
+    terminalReturnRef.current = buffer.activeId
+    buffer.activate(last.id)
+  }
+
   // --- Agent -----------------------------------------------------------------
 
   // The agent edited files: refresh the change lists and the open tab (unless
@@ -392,7 +421,6 @@ export function HunkApp() {
   }), [repoPath, projectDir, isDark])
 
   const agentPanel = useAgentPanel()
-  const terminalPanel = useTerminalPanel()
   const repoFiles = useMemo(() => mentionableFiles(status.allFiles), [status.allFiles])
   const changedFiles = useMemo(() => [...new Set(status.files.map(f => f.path))], [status.files])
   const quickOpen = useQuickOpen()
@@ -414,6 +442,11 @@ export function HunkApp() {
     if (agent.sessionId && (await agent.send(prompt, files))) return
     await agent.startTask(prompt, files)
   }, [repoPath, repoFiles, agent, agentPanel])
+
+  const newAgentSession = () => {
+    agentPanel.show()
+    if (agent.pending !== "open") void agent.newSession()
+  }
 
   const startPluginTask = async (plugin: string, text: string, files: string[]) => {
     const preview = text.length > 600 ? `${text.slice(0, 600)}…` : text
@@ -714,7 +747,8 @@ export function HunkApp() {
   useEffect(() => {
     if (didInitialLoadRef.current || !projectState.loaded) return
     didInitialLoadRef.current = true
-    const selection = selectionFromUrl(projectState.projects) ?? { project: projectDir, repo: repoPath }
+    const first = defaultRepo(projectState.projects)
+    const selection = selectionFromUrl(projectState.projects) ?? { project: first, repo: first }
     if (!selection.project && !selection.repo) return
     /* eslint-disable react-hooks/set-state-in-effect -- one-shot URL → state hydration on mount */
     if (selection.project !== projectDir) setProjectDir(selection.project)
@@ -733,7 +767,7 @@ export function HunkApp() {
     closeFind: find.close,
     toggleSidebar: sidebar.toggle,
     toggleAgent: agentPanel.toggle,
-    toggleTerminal: terminalPanel.toggle,
+    toggleTerminal,
     save: editing.saveFile,
     paletteOpen: quickOpen.open || search.open,
     openQuickOpen: quickOpen.show,
@@ -901,13 +935,9 @@ export function HunkApp() {
           onToggleSidebar={sidebar.toggle}
           agentOpen={agentPanel.visible}
           onToggleAgent={agentPanel.toggle}
-          terminalOpen={terminalPanel.visible}
-          onToggleTerminal={terminalPanel.toggle}
           onOpenMobileSidebar={() => sidebar.setMobileOpen(true)}
           onQuickOpen={quickOpen.show}
           onSearch={search.show}
-          plugins={plugins ?? []}
-          onOpenPlugin={openPlugin}
           operation={repoState.operation}
           onContinueOperation={() => void runAction("continueOperation")}
           onAbortOperation={abortOperation}
@@ -921,6 +951,13 @@ export function HunkApp() {
               activeId={buffer.activeId}
               files={status.files}
               pluginName={pluginName}
+              newTab={{
+                plugins: plugins ?? [],
+                onNewTerminal: newTerminal,
+                onNewFile: () => setNewFileOpen(true),
+                onNewSession: newAgentSession,
+                onOpenPlugin: openPlugin,
+              }}
               onActivate={buffer.activate}
               onRefresh={buffer.refresh}
               onClose={requestClose}
@@ -934,8 +971,9 @@ export function HunkApp() {
               onAmend={amend}
             />
             <PluginFrames entries={buffer.entries} activeId={buffer.activeId} context={pluginContext} onMessage={onPluginMessage} />
+            <TerminalFrames entries={buffer.entries} activeId={buffer.activeId} repo={repoPath} />
             <LineActionsProvider askAgent={request => void askAgentAboutLines(request)}>
-              {!active?.plugin && (
+              {!active?.plugin && !active?.terminal && (
                 <ViewerPanel
                   active={active}
                   repoPath={repoPath}
@@ -953,8 +991,6 @@ export function HunkApp() {
           </main>
           <AgentFrame
             panel={agentPanel}
-            terminalOpen={terminalPanel.visible}
-            terminal={<TerminalFrame panel={terminalPanel} repo={repoPath} />}
             render={onNavigate => (
               <AgentPanel
                 agent={agent}
@@ -982,6 +1018,15 @@ export function HunkApp() {
           onOpen={openFromQuickOpen}
         />
         <SearchDialog search={search} onOpen={openFromQuickOpen} />
+        <NewFileDialog
+          open={newFileOpen}
+          onOpenChange={setNewFileOpen}
+          dir={fileManager.target}
+          folders={moveFolders}
+          existing={fileManager.existing}
+          busy={busyAction === "create"}
+          onCreate={path => void createFile(path)}
+        />
         <MoveDialog
           open={moveDialog.open}
           onOpenChange={moveDialog.setOpen}

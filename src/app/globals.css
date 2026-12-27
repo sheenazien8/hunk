@@ -192,7 +192,7 @@ code.hljs {
   min-height: 0;
 }
 
-/* xterm.js: fill the dock and keep its scrollbar out of the way */
+/* xterm.js: fill the tab and keep its scrollbar out of the way */
 .xterm { height: 100%; }
 .xterm-viewport { scrollbar-width: thin; }
 .xterm-viewport::-webkit-scrollbar { width: 8px; height: 8px; }
