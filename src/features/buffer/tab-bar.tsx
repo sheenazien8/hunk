@@ -45,7 +45,8 @@ export function TabBar({ entries, activeId, files, pluginName, newTab, onActivat
       <div
         role="tablist"
         aria-label="Open tabs"
-        className="flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto"
+        onWheel={e => { e.currentTarget.scrollLeft += e.deltaY }}
+        className="flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {entries.map((entry, i) => {
           const isActive = entry.id === activeId
