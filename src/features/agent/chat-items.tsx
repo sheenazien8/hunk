@@ -5,7 +5,7 @@ import remarkGfm from "remark-gfm"
 import type { ElicitationContentValue, ToolCallContent, ToolKind } from "@agentclientprotocol/sdk"
 import {
   AlertTriangle, Bot, Brain, Check, ChevronRight, Circle, CircleDot, Copy, EyeOff, FileEdit, FileSearch, Globe, HelpCircle, Info,
-  Loader2, ShieldQuestion, Square, SquareTerminal, Trash2, Wrench, X, Zap,
+  Loader2, ShieldQuestion, Square, SquareTerminal, Trash2, Wrench, X, Zap, CornerDownRight
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
@@ -42,7 +42,7 @@ function AgentMarkdown({ text }: { text: string }) {
   )
 }
 
-function Bubble({ side, label, children }: { side: "user" | "agent"; label: string; children: ReactNode }) {
+function Bubble({ side, label, children }: { side: "user" | "agent"; label: ReactNode; children: ReactNode }) {
   const user = side === "user"
   return (
     <div className={cn("flex flex-col gap-0.5", user ? "items-end" : "items-start")}>
@@ -614,7 +614,7 @@ export const ChatItemView = memo(function ChatItemView({ item, repo, onOpenFile,
   switch (item.kind) {
     case "user":
       return (
-        <Bubble side="user" label="You">
+        <Bubble side="user" label={item.steer ? <span className="flex items-center gap-1"><CornerDownRight size={10} />You (steer)</span> : "You"}>
           {item.text && <div className="whitespace-pre-wrap break-words text-sm">{item.text}</div>}
           <ImageList images={item.images} alt="Attached image" />
         </Bubble>

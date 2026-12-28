@@ -11,7 +11,7 @@ export * from "./elicitation"
 export type ChatItem =
   // `images` render after the text. An image starts a new item, so text
   // that follows it stays below it.
-  | { kind: "user" | "agent" | "thought"; id: string; text: string; messageId?: string; images?: ChatImage[] }
+  | { kind: "user" | "agent" | "thought"; id: string; text: string; messageId?: string; images?: ChatImage[]; steer?: boolean }
   | {
       kind: "tool"
       id: string
@@ -85,7 +85,7 @@ export interface Transcript {
 export function emptyTranscript(): Transcript {
   return {
     items: [],
-    state: { title: "", busy: false, autoApprove: false, connected: true, images: false },
+    state: { title: "", busy: false, autoApprove: false, connected: true, images: false, steering: false },
     config: { configOptions: [], modes: null, usage: null },
     lastSeq: 0,
     terminals: new Map(),
@@ -203,7 +203,7 @@ export function applyEvents(t: Transcript, events: SeqEvent[]): Transcript {
         config = event.config
         break
       case "user_prompt":
-        items.push(event.images?.length ? { kind: "user", id, text: event.text, images: event.images } : { kind: "user", id, text: event.text })
+        items.push({ kind: "user", id, text: event.text, ...(event.images?.length && { images: event.images }), ...(event.steer && { steer: true }) })
         break
       case "terminal_snapshot": {
         const { terminalId } = event.terminal

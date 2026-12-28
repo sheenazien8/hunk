@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { AtSign, EyeOff, FileCode, FileDiff, ImagePlus, Loader2, Send, Square, SquareTerminal, X } from "lucide-react"
+import { AtSign, CornerDownRight, EyeOff, FileCode, FileDiff, ImagePlus, Loader2, Send, Square, SquareTerminal, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { base64Bytes, formatBytes, MAX_PROMPT_IMAGE_CHARS, MAX_PROMPT_IMAGES, type ChatImage } from "@/lib/acp/images"
 import { extractMentions, insertMention, mentionAt, rankFiles, removeMention } from "@/lib/acp/mentions"
@@ -207,10 +207,11 @@ export function PromptBox({ agent, repo, files, changedFiles, activeFile }: {
 
   const input = useMemo(() => parsePromptInput(text), [text])
   const isShell = input.kind === "shell"
+  const canSteer = busy && agent.transcript.state.steering && connected && !disabled
   const shellRunning = agent.transcript.items.some(item => item.kind === "shell" && !item.result)
   const canSend = !disabled && agent.pending !== "send" && (input.kind === "shell"
     ? !!input.command && !shellRunning
-    : (!!input.text || attachments.images.length > 0) && !busy && !attachments.busy)
+    : (!!input.text || attachments.images.length > 0) && (!busy || canSteer) && !attachments.busy)
 
   const known = useMemo(() => new Set([...files, ...changedFiles]), [files, changedFiles])
   const attached = useMemo(() => extractMentions(text, known), [text, known])
@@ -260,7 +261,7 @@ export function PromptBox({ agent, repo, files, changedFiles, activeFile }: {
   const send = async () => {
     if (!canSend) return
     const images = attachments.images.map(({ data, mimeType }) => ({ data, mimeType }))
-    const ok = input.kind === "shell" ? await agent.runShell(input.command, input.share) : await agent.send(input.text, attached, images)
+    const ok = input.kind === "shell" ? await agent.runShell(input.command, input.share) : await (canSteer ? agent.steer : agent.send)(input.text, attached, images)
     if (ok) {
       setText("")
       setCaret(0)
@@ -499,17 +500,18 @@ export function PromptBox({ agent, repo, files, changedFiles, activeFile }: {
             style={height === null ? undefined : { height }}
             disabled={disabled}
             aria-autocomplete="list"
-            placeholder={disabled ? "Start or resume a session first" : "Message the agent… (@ to mention a file, !cmd to run a command, Shift+Enter for a new line)"}
+            placeholder={disabled ? "Start or resume a session first" : canSteer ? "Steer the running turn…" : "Message the agent… (@ to mention a file, !cmd to run a command, Shift+Enter for a new line)"}
             className="block min-h-14 w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
           />
         </div>
-        {busy && !isShell ? (
-          <Button variant="outline" size="icon" className="h-9 w-9 shrink-0" title="Stop" onClick={() => void agent.cancel()}>
+        {busy && !isShell && (
+          <Button variant="outline" size="icon" className="h-9 w-9 shrink-0" title="Stop" aria-label="Stop" onClick={() => void agent.cancel()}>
             <Square size={14} />
           </Button>
-        ) : (
-          <Button size="icon" className="h-9 w-9 shrink-0" title={isShell ? "Run (Enter)" : "Send (Enter)"} disabled={!canSend} onClick={() => void send()}>
-            {agent.pending === "send" ? <Loader2 size={14} className="animate-spin" /> : isShell ? <SquareTerminal size={14} /> : <Send size={14} />}
+        )}
+        {(!busy || isShell || canSteer) && (
+          <Button size="icon" className="h-9 w-9 shrink-0" title={isShell ? "Run (Enter)" : canSteer ? "Steer (Enter)" : "Send (Enter)"} aria-label={isShell ? "Run" : canSteer ? "Steer" : "Send"} disabled={!canSend} onClick={() => void send()}>
+            {agent.pending === "send" ? <Loader2 size={14} className="animate-spin" /> : isShell ? <SquareTerminal size={14} /> : canSteer ? <CornerDownRight size={14} /> : <Send size={14} />}
           </Button>
         )}
       </div>

@@ -203,15 +203,18 @@ export function useAgent(repo: string, enabled: boolean, onFilesChanged: () => v
     }
   }, [sessionId])
 
-  const send = useCallback(async (text: string, files: string[] = [], images: ChatImage[] = []) => {
+  const message = useCallback(async (action: "prompt" | "steer", text: string, files: string[], images: ChatImage[]) => {
     setPending("send")
     setError("")
     try {
-      return await act(images.length > 0 ? { action: "prompt", text, files, images } : { action: "prompt", text, files })
+      return await act(images.length > 0 ? { action, text, files, images } : { action, text, files })
     } finally {
       setPending(null)
     }
   }, [act])
+
+  const send = useCallback((text: string, files: string[] = [], images: ChatImage[] = []) => message("prompt", text, files, images), [message])
+  const steer = useCallback((text: string, files: string[] = [], images: ChatImage[] = []) => message("steer", text, files, images), [message])
 
   // `!` (share) / `!!` command, run by the server, not the agent
   const runShell = useCallback(async (command: string, share: boolean) => {
@@ -252,6 +255,7 @@ export function useAgent(repo: string, enabled: boolean, onFilesChanged: () => v
     startTask,
     resume,
     send,
+    steer,
     cancel: () => act({ action: "cancel" }),
     cancelSubagent: (subagentId: string) => act({ action: "cancel", subagentId }),
     runShell,

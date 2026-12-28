@@ -39,6 +39,8 @@ export interface SessionState {
   connected: boolean
   // The agent accepts image prompts (promptCapabilities.image)
   images: boolean
+  // The agent takes messages into a running turn (_session/steering)
+  steering: boolean
 }
 
 // An agent-owned command output (the agent runs it, Hunk only displays it).
@@ -73,7 +75,7 @@ export interface ShellResult {
 // the replay that follows starts from the beginning of the buffer.
 export type AcpEvent =
   | { type: "update"; update: SessionUpdate }
-  | { type: "user_prompt"; text: string; images?: ChatImage[] }
+  | { type: "user_prompt"; text: string; images?: ChatImage[]; steer?: boolean }
   | { type: "permission_request"; requestId: string; toolCall: ToolCallUpdate; options: PermissionOption[] }
   | { type: "permission_resolved"; requestId: string; optionId: string | null; auto: boolean }
   | {
@@ -161,6 +163,7 @@ export type AcpAction =
   // `files`: repo-relative paths mentioned with @, sent as resource links;
   // `images`: attached images, sent as image blocks
   | { action: "prompt"; text: string; files?: string[]; images?: ChatImage[] }
+  | { action: "steer"; text: string; files?: string[]; images?: ChatImage[] }
   | { action: "cancel"; subagentId?: string }
   | { action: "permission"; requestId: string; optionId: string | null; subagentId?: string }
   | {

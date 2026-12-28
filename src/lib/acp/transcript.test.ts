@@ -114,7 +114,7 @@ describe("applyEvents", () => {
   })
 
   it("stores the latest state", () => {
-    const state = { title: "T", busy: true, autoApprove: false, connected: true, images: false }
+    const state = { title: "T", busy: true, autoApprove: false, connected: true, images: false, steering: false }
     expect(applyEvents(emptyTranscript(), seq([{ type: "state", state }])).state).toEqual(state)
   })
 
@@ -355,5 +355,12 @@ describe("subagent tool adapters (agents with no ACP subagents)", () => {
   it("claims only the tool titles its adapter lists", () => {
     const items = run([{ type: "update", update: { sessionUpdate: "tool_call", toolCallId: "x", title: "grep", kind: "other", status: "pending", rawInput: { tasks: [{ name: "A" }] } } } as AcpEvent])
     expect(items.filter(i => i.kind === "subagent")).toEqual([])
+  })
+})
+
+describe("steered prompts", () => {
+  it("keeps the steer mark", () => {
+    const t = applyEvents(emptyTranscript(), [{ seq: 1, event: { type: "user_prompt", text: "go left", steer: true } }])
+    expect(t.items[0]).toMatchObject({ kind: "user", text: "go left", steer: true })
   })
 })

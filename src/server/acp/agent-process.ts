@@ -55,6 +55,7 @@ export function agentEnv(extra: Record<string, string> | undefined): NodeJS.Proc
 // of that repo's sessions for this agent.
 export class AgentProcess {
   capabilities: AgentCapabilities = {}
+  steering = false
   lastActive = Date.now()
   private stderr: string[] = []
   private exited = false
@@ -127,6 +128,7 @@ export class AgentProcess {
         timeout,
       ])
       proc.capabilities = init.agentCapabilities ?? {}
+      proc.steering = (init._meta?.steering as { supported?: boolean } | undefined)?.supported === true
       return proc
     } catch (e) {
       proc.kill()

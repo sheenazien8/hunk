@@ -540,3 +540,46 @@ describe("unknown session updates", () => {
     expect(session.connected).toBe(true)
   })
 })
+
+describe("steer", () => {
+  async function busySession(name: string) {
+    const session = getSession(await openSession(repoDir(name), "fake"))
+    await runAction(session, { action: "prompt", text: "wait" })
+    return session
+  }
+  const events = (session: AgentSession) => session.since(0).events.map(e => e.event)
+
+  it("injects into the running turn", async () => {
+    const session = await busySession("steer")
+    await runAction(session, { action: "steer", text: "go left" })
+    expect(events(session)).toContainEqual({ type: "user_prompt", text: "go left", steer: true })
+    expect(session.busy).toBe(true)
+    const done = waitFor(session, isTurnEnd)
+    await runAction(session, { action: "cancel" })
+    await done
+    expect(events(session).filter(isTurnEnd)).toHaveLength(1)
+  })
+
+  it("prompts when idle", async () => {
+    const session = getSession(await openSession(repoDir("steer-idle"), "fake"))
+    const done = waitFor(session, isTurnEnd)
+    await runAction(session, { action: "steer", text: "hello" })
+    await done
+    expect(events(session)).toContainEqual({ type: "user_prompt", text: "hello" })
+  })
+
+  it("prompts when the turn ended under it", async () => {
+    const session = await busySession("steer-late")
+    await runAction(session, { action: "steer", text: "hello" })
+    await waitFor(session, isTurnEnd)
+    expect(events(session)).toContainEqual({ type: "user_prompt", text: "hello" })
+    expect(events(session).filter(isTurnEnd)).toHaveLength(2)
+  })
+
+  it("refuses without the capability", async () => {
+    const session = await busySession("nosteer")
+    expect(session.state.steering).toBe(false)
+    await expect(runAction(session, { action: "steer", text: "x" })).rejects.toMatchObject({ status: 409 })
+    await runAction(session, { action: "cancel" })
+  })
+})

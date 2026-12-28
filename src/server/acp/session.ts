@@ -57,6 +57,8 @@ export class AgentSession {
   connected = true
   // The agent takes image prompt blocks (set from its capabilities)
   images = false
+  steering = false
+  turn: Promise<void> | null = null
   updatedAt = new Date()
   config: SessionConfig = { configOptions: [], modes: null, usage: null }
   shell: RunningShell | null = null
@@ -81,7 +83,7 @@ export class AgentSession {
   constructor(readonly id: string, readonly agentId: string, readonly repo: string) {}
 
   get state(): SessionState {
-    return { title: this.title, busy: this.busy, autoApprove: this.autoApprove, connected: this.connected, images: this.images }
+    return { title: this.title, busy: this.busy, autoApprove: this.autoApprove, connected: this.connected, images: this.images, steering: this.steering }
   }
 
   get subscriberCount() {

@@ -32,6 +32,7 @@ const agent = conn => ({
     clientSubagents = !!clientCapabilities?.subagents
     return {
       protocolVersion: PROTOCOL_VERSION,
+      _meta: { steering: { supported: !process.cwd().endsWith("/nosteer") } },
       agentCapabilities: { loadSession: true, sessionCapabilities: { list: {} }, promptCapabilities: { image: !process.cwd().endsWith("/noimg") && !process.env.FAKE_NO_IMAGES } },
     }
   },
@@ -244,6 +245,17 @@ const agent = conn => ({
     await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Hel" } })
     await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "lo" } })
     return { stopReason: "end_turn" }
+  },
+  async extMethod(method, { sessionId, prompt }) {
+    if (method !== "_session/steering") throw new Error(`unknown method ${method}`)
+    const text = prompt.map(b => b.text ?? "").join("")
+    if (text === "hello") running.get(sessionId)?.()
+    if (text === "hello" || !running.has(sessionId)) {
+      running.delete(sessionId)
+      return { outcome: "promptRequired" }
+    }
+    await conn.sessionUpdate({ sessionId, update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: `steered: ${text}` } } })
+    return { outcome: "injected" }
   },
   async cancel({ sessionId }) {
     running.get(sessionId)?.()

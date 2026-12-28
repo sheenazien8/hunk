@@ -241,6 +241,7 @@ export async function openSession(repo: string, agentId: string | null, resumeId
     const res = await proc.connection.newSession({ cwd: repo, mcpServers })
     const session = new AgentSession(res.sessionId, agent.id, repo)
     session.images = !!proc.capabilities.promptCapabilities?.image
+    session.steering = proc.steering
     session.autoApprove = autoApproveDefault
     registry.sessions.set(session.id, session)
     session.setConfig(res.configOptions, res.modes)
@@ -255,6 +256,7 @@ export async function openSession(repo: string, agentId: string | null, resumeId
   // Registered before loading so replayed updates land in its log.
   const session = new AgentSession(resumeId, agent.id, repo)
   session.images = !!caps.promptCapabilities?.image
+  session.steering = proc.steering
   session.autoApprove = autoApproveDefault
   registry.sessions.set(resumeId, session)
   try {
@@ -327,14 +329,40 @@ export function promptBlocks(repo: string, text: string, files: unknown, images:
   return blocks
 }
 
-async function prompt(session: AgentSession, text: string, files?: unknown, rawImages?: unknown) {
+async function promptInput(session: AgentSession, text: string, files?: unknown, rawImages?: unknown) {
   const images = promptImages(rawImages)
   if (!text.trim() && images.length === 0) throw new HttpError(400, "Prompt is empty")
   if (images.length > 0 && !session.images) {
     const agent = await findAgent(session.agentId)
     throw new HttpError(400, `${agent.name} doesn't accept images`)
   }
-  const blocks = promptBlocks(session.repo, text, files, images)
+  return { images, blocks: promptBlocks(session.repo, text, files, images) }
+}
+
+function userPrompt(text: string, images: ChatImage[]) {
+  return images.length > 0 ? { type: "user_prompt" as const, text, images } : { type: "user_prompt" as const, text }
+}
+
+async function steer(session: AgentSession, text: string, files?: unknown, rawImages?: unknown) {
+  const { images, blocks } = await promptInput(session, text, files, rawImages)
+  if (!session.busy) return prompt(session, text, files, rawImages)
+  if (!session.steering) throw new HttpError(409, "The agent is still working on the previous prompt")
+  const proc = await processOf(session)
+  const { outcome } = await proc.connection.request<{ outcome: string }>("_session/steering", {
+    sessionId: session.id,
+    prompt: blocks,
+    _meta: { steering: { idleBehavior: "promptRequired" } },
+  })
+  if (outcome === "promptRequired") {
+    await session.turn
+    return prompt(session, text, files, rawImages)
+  }
+  if (outcome !== "injected" && outcome !== "startedNewTurn") throw new HttpError(409, "The agent couldn't take the message")
+  session.push({ ...userPrompt(text, images), steer: true })
+}
+
+async function prompt(session: AgentSession, text: string, files?: unknown, rawImages?: unknown) {
+  const { images, blocks } = await promptInput(session, text, files, rawImages)
   if (session.busy) throw new HttpError(409, "The agent is still working on the previous prompt")
   const proc = await processOf(session)
   const { maxLines } = await shellLimits()
@@ -345,10 +373,10 @@ async function prompt(session: AgentSession, text: string, files?: unknown, rawI
   }
   session.busy = true
   if (session.title === DEFAULT_TITLE) session.title = titleFrom(text) || "Image"
-  session.push(images.length > 0 ? { type: "user_prompt", text, images } : { type: "user_prompt", text })
+  session.push(userPrompt(text, images))
   session.pushState()
   // The turn runs in the background; the browser follows it over SSE.
-  proc.connection.prompt({ sessionId: session.id, prompt: blocks })
+  session.turn = proc.connection.prompt({ sessionId: session.id, prompt: blocks })
     .then(res => session.push({ type: "turn_end", stopReason: res.stopReason }))
     .catch((e: unknown) => {
       if (!session.connected) return
@@ -419,6 +447,8 @@ export async function runAction(session: AgentSession, action: AcpAction): Promi
   switch (action.action) {
     case "prompt":
       return prompt(session, action.text, action.files, action.images)
+    case "steer":
+      return steer(session, action.text, action.files, action.images)
     case "cancel":
       return action.subagentId ? cancelSubagent(session, action.subagentId) : cancel(session)
     case "permission": {
