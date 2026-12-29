@@ -11,8 +11,16 @@ export interface QuickOpenItem extends Partial<FuzzyMatch> {
 // Open state for the Quick Open palette.
 export function useQuickOpen() {
   const [open, setOpen] = useState(false)
-  const show = useCallback(() => setOpen(true), [])
-  return { open, setOpen, show }
+  const [initialQuery, setInitialQuery] = useState("")
+  const show = useCallback(() => {
+    setInitialQuery("")
+    setOpen(true)
+  }, [])
+  const showCommands = useCallback(() => {
+    setInitialQuery(">")
+    setOpen(true)
+  }, [])
+  return { open, setOpen, show, showCommands, initialQuery }
 }
 
 // What the palette lists for `query`: fuzzy matches over every repo file

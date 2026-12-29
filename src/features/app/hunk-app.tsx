@@ -28,7 +28,9 @@ import type { CommitActionKind, CommitActions } from "@/features/history/commit-
 import { useHistory } from "@/features/history/use-history"
 import { type HostContext, PluginFrames } from "@/features/plugins/plugin-frames"
 import { usePlugins } from "@/features/plugins/use-plugins"
+import { buildCommands } from "@/features/quick-open/commands"
 import { QuickOpen } from "@/features/quick-open/quick-open"
+import { usePaletteSessions } from "@/features/quick-open/use-palette-sessions"
 import { useQuickOpen } from "@/features/quick-open/use-quick-open"
 import { SearchDialog } from "@/features/search/search-dialog"
 import { useSearch } from "@/features/search/use-search"
@@ -437,6 +439,7 @@ export function HunkApp({ appName }: { appName: string }) {
     [buffer.entries, buffer.activeId],
   )
   const agent = useAgent(repoPath, agentPanel.visible, agentChangedFiles)
+  const paletteSessions = usePaletteSessions(repoPath, agent.agentId, agent.resolveAgent, quickOpen.open)
 
   const askAgentAboutLines = useCallback(async (request: LineAskRequest) => {
     const file = repoPath && request.fullPath.startsWith(`${repoPath}/`) ? request.fullPath.slice(repoPath.length + 1) : request.fullPath
@@ -787,6 +790,7 @@ export function HunkApp({ appName }: { appName: string }) {
     save: editing.saveFile,
     paletteOpen: quickOpen.open || search.open,
     openQuickOpen: quickOpen.show,
+    openCommands: quickOpen.showCommands,
     openSearch: search.show,
     newFile,
     openSettings: () => setSettingsOpen(true),
@@ -882,6 +886,51 @@ export function HunkApp({ appName }: { appName: string }) {
     />
   )
 
+  const commands = !quickOpen.open ? [] : buildCommands({
+    repoPath,
+    projectDir,
+    busy: !!busyAction,
+    branch: currentBranch,
+    upstream: !!repoState.upstream && !repoState.gone,
+    hasTrackedChanges: status.files.some(f => f.status !== "untracked"),
+    sessions: {
+      ...paletteSessions,
+      open: id => {
+        agentPanel.show()
+        agent.resume(id)
+      },
+      create: newAgentSession,
+    },
+    projects: projectState.projects,
+    switchProject: dir => void switchRepo(dir, dir),
+    worktrees: worktrees.worktrees,
+    loadWorktrees: () => void worktrees.load(),
+    switchWorktree: path => void switchRepo(path),
+    newWorktree: () => showAddWorktree(),
+    branches: branches.branches,
+    loadBranches: () => void branches.load(),
+    switchBranch: name => void requestSwitchBranch(name),
+    runAction: (action, payload) => void runAction(action, payload),
+    pull: rebase => void requestPull(rebase),
+    push: () => void push(),
+    stashes: stash.stashes,
+    loadStashes: () => void stash.load(),
+    activeFile: active && isFileTab(active) && !active.commit ? {
+      path: active.file,
+      canEdit: editing.canEdit(active.file) && !active.dirty,
+      editing: active.editMode,
+      deleted: status.files.some(f => f.path === active.file && f.status === "deleted"),
+    } : null,
+    newFile: () => setNewFileOpen(true),
+    toggleEdit: () => void editing.toggleEditMode(),
+    deleteFile: path => requestDelete([path]),
+    plugins: plugins ?? [],
+    openPlugin,
+    settings: settings.settings,
+    updateSettings: patch => void updateSettings(patch),
+    openSettings: () => setSettingsOpen(true),
+  })
+
   return (
     <TooltipProvider delayDuration={0}>
       <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
@@ -954,6 +1003,7 @@ export function HunkApp({ appName }: { appName: string }) {
           onToggleAgent={agentPanel.toggle}
           onOpenMobileSidebar={() => sidebar.setMobileOpen(true)}
           onQuickOpen={quickOpen.show}
+          onCommands={quickOpen.showCommands}
           onSearch={search.show}
           operation={repoState.operation}
           onContinueOperation={() => void runAction("continueOperation")}
@@ -1033,6 +1083,8 @@ export function HunkApp({ appName }: { appName: string }) {
           recent={recentFiles}
           changed={status.files}
           onOpen={openFromQuickOpen}
+          commands={commands}
+          initialQuery={quickOpen.initialQuery}
         />
         <SearchDialog search={search} onOpen={openFromQuickOpen} />
         <NewFileDialog

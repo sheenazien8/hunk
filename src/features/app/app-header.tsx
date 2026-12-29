@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { Bot, Check, Menu, MoreHorizontal, PanelLeft, RefreshCw, Search, TextSearch, TriangleAlert, X } from "lucide-react"
+import { Bot, Check, Menu, MoreHorizontal, PanelLeft, RefreshCw, Search, SquareTerminal, TextSearch, TriangleAlert, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -68,6 +68,7 @@ export function AppHeader(props: {
   onToggleAgent: () => void
   onOpenMobileSidebar: () => void
   onQuickOpen: () => void
+  onCommands: () => void
   onSearch: () => void
   operation?: GitOperation
   onContinueOperation: () => void
@@ -100,6 +101,11 @@ export function AppHeader(props: {
               <Search size={16} />
             </Button>
           </IconTip>
+          <IconTip tip="Command palette (Ctrl+Shift+P)">
+            <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Command palette" onClick={props.onCommands}>
+              <SquareTerminal size={16} />
+            </Button>
+          </IconTip>
           <IconTip tip="Agent (Ctrl+I)">
             <Button
               variant={props.agentOpen ? "default" : "outline"}
@@ -128,6 +134,10 @@ export function AppHeader(props: {
             <DropdownMenuItem onSelect={props.onQuickOpen}>
               <Search size={14} />
               Go to file
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={props.onCommands}>
+              <SquareTerminal size={14} />
+              Command palette
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={props.onToggleAgent}>
               <Bot size={14} />
