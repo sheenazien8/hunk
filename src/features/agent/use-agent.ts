@@ -251,6 +251,7 @@ export function useAgent(repo: string, enabled: boolean, onFilesChanged: () => v
   return {
     agents,
     agentId,
+    resolveAgent,
     sessionId,
     transcript,
     streamStatus,
