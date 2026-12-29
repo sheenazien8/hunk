@@ -17,6 +17,7 @@ describe("parseSettings", () => {
       files: { ignore: ["node_modules", "*.log"] },
       notifications: { done: false, waiting: true, error: false, sound: false },
       theme: "dark",
+      appearance: { ...DEFAULT_SETTINGS.appearance, preset: "nord", accent: "#ff0000", codeFontSize: 18, tabSize: 4, density: "compact", uiScale: 110 },
     }
     expect(parseSettings(settings)).toEqual(settings)
   })
@@ -37,9 +38,17 @@ describe("parseSettings", () => {
     expect(parseSettings({ agent: { shellTimeout: 10 ** 9 } }).agent.shellTimeout).toBe(86_400)
   })
 
+  it("rejects a bad accent, size, font id and favicon", () => {
+    const { appearance } = parseSettings({
+      appearance: { accent: "red;}", codeFontSize: 30, uiFont: "x\"}", codeFont: "font-../../etc-ttf", favicon: "variant-__proto__", appName: "  " },
+    })
+    expect(appearance).toEqual(DEFAULT_SETTINGS.appearance)
+    expect(parseSettings({ appearance: { appName: "a".repeat(60) } }).appearance.appName).toHaveLength(40)
+  })
+
   it("drops unknown keys", () => {
     const parsed = parseSettings({ extra: 1, agent: { command: ["rm"] }, projects: {} }) as unknown as Record<string, unknown>
-    expect(Object.keys(parsed).sort()).toEqual(["agent", "files", "git", "notifications", "theme", "viewer"])
+    expect(Object.keys(parsed).sort()).toEqual(["agent", "appearance", "files", "git", "notifications", "theme", "viewer"])
     expect(parsed.agent).toEqual(DEFAULT_SETTINGS.agent)
   })
 

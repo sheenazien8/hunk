@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server"
 import type { Settings, SettingsResponse } from "@/lib/settings/types"
 import { shellEnvLimits } from "@/server/acp/shell"
+import { resolveAppearance } from "@/server/appearance"
 import { defaultIgnorePatterns } from "@/server/config"
 import { HttpError, readJson, withErrors } from "@/server/http"
 import { loadSettings, updateSettings } from "@/server/settings"
 
 async function respond(settings: Settings) {
-  return NextResponse.json({ settings, env: shellEnvLimits(), ignoreDefaults: await defaultIgnorePatterns() } satisfies SettingsResponse)
+  return NextResponse.json({ settings: { ...settings, appearance: await resolveAppearance(settings.appearance) }, env: shellEnvLimits(), ignoreDefaults: await defaultIgnorePatterns() } satisfies SettingsResponse)
 }
 
 export const GET = withErrors("Failed to load settings", async () => respond(await loadSettings()))

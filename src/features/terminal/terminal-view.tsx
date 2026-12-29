@@ -33,6 +33,16 @@ function readTheme() {
   }
 }
 
+function readFont() {
+  const css = getComputedStyle(document.documentElement)
+  const code = css.getPropertyValue("--code-font").trim()
+  return {
+    cursorStyle: (css.getPropertyValue("--term-cursor").trim() || "block") as "block" | "bar" | "underline",
+    fontSize: parseInt(css.getPropertyValue("--code-size"), 10) || 12,
+    fontFamily: [code, '"JetBrainsMono Nerd Font Mono", ui-monospace, SFMono-Regular, monospace'].filter(Boolean).join(", "),
+  }
+}
+
 async function post(body: Record<string, unknown>, signal?: AbortSignal) {
   await fetch("/api/terminal", {
     method: "POST",
@@ -66,23 +76,18 @@ export function TerminalView({ repo, visible, onExit }: { repo: string; visible:
     if (!host) return
 
     setState({ status: "connecting" })
+    const font = readFont()
     const term = new Terminal({
       cursorBlink: true,
-      fontSize: 12,
+      ...font,
       lineHeight: 1.25,
-      // The nerd font carries the powerline/git glyphs shells draw; without
-      // it they render as boxes. It is declared in globals.css.
-      fontFamily: '"JetBrainsMono Nerd Font Mono", ui-monospace, SFMono-Regular, monospace',
       scrollback: 5000,
       theme: readTheme(),
     })
     const fitAddon = new FitAddon()
     term.loadAddon(fitAddon)
-    // xterm measures its cell from the font at open time, so it has to be
-    // loaded first or every glyph (nerd-font icons included) lands in the
-    // wrong cell.
     void document.fonts
-      .load(`12px "JetBrainsMono Nerd Font Mono"`)
+      .load(`${font.fontSize}px ${font.fontFamily}`)
       .then(() => term.open(host))
       .catch(() => term.open(host))
     termRef.current = term
@@ -142,11 +147,22 @@ export function TerminalView({ repo, visible, onExit }: { repo: string; visible:
       setState({ status: "error", message: (error as Error)?.message ?? "Terminal failed" })
     })
 
+    const look = new MutationObserver(() => {
+      const next = readFont()
+      const apply = () => {
+        term.options = { ...next, theme: readTheme() }
+        resize()
+      }
+      void document.fonts.load(`${next.fontSize}px ${next.fontFamily}`).then(apply, apply)
+    })
+    look.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] })
+
     const observer = new ResizeObserver(() => resize())
     observer.observe(host)
 
     return () => {
       observer.disconnect()
+      look.disconnect()
       const id = idRef.current
       idRef.current = ""
       controller.abort()

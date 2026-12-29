@@ -1,9 +1,15 @@
 import { useEffect, useSyncExternalStore } from "react"
+import { type Appearance, appearanceVars, fontFaceCss } from "@/lib/settings/appearance"
 import type { ThemeSetting } from "@/lib/settings/types"
 
 // Must match the pre-hydration script in app/layout.tsx.
 const THEME_STORAGE_KEY = "hunk-dark"
 const DARK_QUERY = "(prefers-color-scheme: dark)"
+const APPEARANCE_VARS = [
+  "--code-size", "--code-line", "--code-tab", "--code-ligatures", "--diff-wrap",
+  "--spacing", "--radius-sm", "--radius-md", "--radius-lg", "--radius-xl", "--ui-scale", "--term-cursor",
+  "--ui-font", "--code-font", "--primary", "--ring", "--primary-foreground",
+]
 
 // The .dark class on <html> is the source of truth for the theme. It is
 // applied pre-hydration by the inline script in layout.tsx (localStorage,
@@ -41,6 +47,21 @@ export function applyTheme(mode: ThemeSetting) {
   } catch {}
   const dark = mode === "system" ? window.matchMedia(DARK_QUERY).matches : mode === "dark"
   document.documentElement.classList.toggle("dark", dark)
+}
+
+export function applyAppearance(appearance: Appearance) {
+  const root = document.documentElement
+  root.dataset.theme = appearance.preset
+  root.toggleAttribute("data-reduce-motion", appearance.reduceMotion)
+  const vars = appearanceVars(appearance)
+  for (const name of APPEARANCE_VARS) {
+    if (vars[name]) root.style.setProperty(name, vars[name])
+    else root.style.removeProperty(name)
+  }
+  const fonts = document.getElementById("hunk-fonts")
+  if (fonts) fonts.textContent = fontFaceCss(appearance)
+  const count = document.title.match(/^\(\d+\) /)?.[0] ?? ""
+  document.title = count + appearance.appName
 }
 
 export function useTheme() {

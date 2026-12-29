@@ -57,7 +57,7 @@ export function DiffView({ raw, view, fullPath, findQuery, findCaseSensitive, fi
     rangePreview != null && lineNo != null && lineNo >= rangePreview[0] && lineNo <= rangePreview[1]
 
   return (
-    <div className="font-mono text-xs" onMouseLeave={() => setHover(null)}>
+    <div className="code-text" onMouseLeave={() => setHover(null)}>
       {hunks.map((hunk, hi) => (
         <table key={hi} className="min-w-full border-collapse">
           <thead>
@@ -91,10 +91,10 @@ export function DiffView({ raw, view, fullPath, findQuery, findCaseSensitive, fi
                 const contentBg = line.type === "add" ? addBg : line.type === "remove" ? removeBg : ctxText
                 return (
                   <tr key={li} {...rowProps} className="cursor-pointer">
-                    <td className={cn("w-10 select-none border-r border-border bg-muted text-right text-xs text-muted-foreground pr-1", numCls)}>
+                    <td className={cn("w-10 select-none border-r border-border bg-muted text-right text-muted-foreground pr-1", numCls)}>
                       {copied ? check : isAnchor ? lineNo : shown ?? ""}
                     </td>
-                    <td className={cn("whitespace-pre pl-1", contentBg)}>{prefix}{content}</td>
+                    <td className={cn("code-diff-line pl-1", contentBg)}>{prefix}{content}</td>
                   </tr>
                 )
               }
@@ -106,7 +106,7 @@ export function DiffView({ raw, view, fullPath, findQuery, findCaseSensitive, fi
                     {copied ? check : lineNo ?? ""}
                   </td>
                   <td className="w-5 select-none text-center">{prefix}</td>
-                  <td className="whitespace-pre pl-2">{content}</td>
+                  <td className="code-diff-line pl-2">{content}</td>
                 </tr>
               )
             })}

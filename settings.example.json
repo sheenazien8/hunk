@@ -21,5 +21,23 @@
   "files": {
     "ignore": null
   },
-  "theme": "system"
+  "theme": "system",
+  "appearance": {
+    "preset": "default",
+    "accent": null,
+    "uiFont": "geist",
+    "codeFont": "geist-mono",
+    "codeFontSize": 12,
+    "tabSize": 2,
+    "wrapDiff": false,
+    "ligatures": true,
+    "appName": "Hunk",
+    "favicon": "default",
+    "density": "normal",
+    "corners": "normal",
+    "uiScale": 100,
+    "lineHeight": "normal",
+    "terminalCursor": "block",
+    "reduceMotion": false
+  }
 }

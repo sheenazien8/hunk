@@ -56,20 +56,20 @@ export function EditView({ content, file, onChange, findQuery, findCaseSensitive
   }, [content, findQuery, findCaseSensitive, findMatchIndex, onMatchIndexClamp])
 
   return (
-    <div className="flex h-full text-xs font-mono">
+    <div className="code-text flex h-full">
       <div
         ref={gutterRef}
-        className="shrink-0 select-none overflow-hidden border-r border-border bg-muted/30 py-4 pr-2 pl-3 text-right text-muted-foreground leading-5"
+        className="shrink-0 select-none overflow-hidden border-r border-border bg-muted/30 py-4 pr-2 pl-3 text-right text-muted-foreground"
       >
         {lines.map((_, i) => (
-          <div key={i} className="h-5">{i + 1}</div>
+          <div key={i} className="h-(--code-line,20px)">{i + 1}</div>
         ))}
       </div>
       <div className="relative flex-1">
         <pre
           ref={preRef}
-          className="absolute inset-0 m-0 overflow-hidden p-4 leading-5"
-          style={{ whiteSpace: "pre", overflowWrap: "normal", wordWrap: "normal", tabSize: 2 }}
+          className="absolute inset-0 m-0 overflow-hidden p-4"
+          style={{ whiteSpace: "pre", overflowWrap: "normal", wordWrap: "normal" }}
         >
           <code className="hljs p-0! bg-transparent!" dangerouslySetInnerHTML={{ __html: highlightedHtml }} />
           {/* Pad with extra newlines so the pre element always has a bit more
@@ -79,8 +79,8 @@ export function EditView({ content, file, onChange, findQuery, findCaseSensitive
         </pre>
         <textarea
           ref={textareaRef}
-          className="absolute inset-0 h-full w-full resize-none bg-transparent p-4 leading-5 text-transparent outline-none"
-          style={{ whiteSpace: "pre", overflowWrap: "normal", wordWrap: "normal", tabSize: 2, caretColor: "var(--foreground)" }}
+          className="absolute inset-0 h-full w-full resize-none bg-transparent p-4 text-transparent outline-none"
+          style={{ whiteSpace: "pre", overflowWrap: "normal", wordWrap: "normal", caretColor: "var(--foreground)" }}
           value={content}
           onChange={e => onChange(e.target.value)}
           onScroll={handleScroll}

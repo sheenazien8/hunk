@@ -15,6 +15,7 @@ services:
       - OLLAMA_ANTIKODDE_API_KEY
       - FADLI_API_KEY
       - SHEENA_9_ROUTER_KEY
+      - HUNK_SETTINGS_PATH=/home/node/.hunk/settings.json
     volumes:
       - /mnt/storage:/mnt/storage
       - /DATA:/DATA
@@ -26,6 +27,8 @@ services:
       - ${HOME}/.pi:/home/node/.pi
       # Kanban plugin database (plugins/kanban).
       - kanban-data:/app/plugins/kanban/data
+      # Settings and uploaded fonts/icons.
+      - hunk-data:/home/node/.hunk
     tmpfs:
       # pi runs ~/.pi/agent/bin/{fd,rg} before the system ones; the host's are
       # glibc builds that can't run on alpine, so hide them (the image has fd + rg).
@@ -33,3 +36,4 @@ services:
 
 volumes:
   kanban-data:
+  hunk-data:

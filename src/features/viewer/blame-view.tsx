@@ -44,7 +44,7 @@ function GutterRow({ commit, offset, first, onOpenCommit }: {
   return (
     <div
       title={commitTitle(commit)}
-      className={cn("flex h-5 items-center gap-2 overflow-hidden px-2", first && "border-t border-border")}
+      className={cn("flex h-(--code-line,20px) items-center gap-2 overflow-hidden px-2", first && "border-t border-border")}
     >
       {body}
     </div>
@@ -73,8 +73,8 @@ export function BlameView({ blame, file, fullPath, onOpenCommit, ...find }: Find
 
   return (
     <>
-      <div className="flex text-xs font-mono">
-        <div className="w-52 shrink-0 select-none border-r border-border bg-muted/30 py-4 font-sans leading-5 text-muted-foreground">
+      <div className="code-text flex">
+        <div className="w-52 shrink-0 select-none border-r border-border bg-muted/30 py-4 font-sans text-xs leading-(--code-line,20px) text-muted-foreground">
           {blame.lines.map((line, i) => (
             <GutterRow
               key={i}

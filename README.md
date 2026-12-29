@@ -87,7 +87,9 @@ The Settings dialog stores its values on the server, in `settings.json` (next to
 
 Agent and plugin commands, `HUNK_ALLOW_ANY_REPO` and `HUNK_SHELL_DISABLED` can't be changed from the browser. The project list **is** editable from the header's project switcher — anyone who can log in can add a directory to the allowlist (it must exist and be a git repo), so Hunk is only as safe as its login. Turning on auto mode for new sessions lets the agent run tools without asking, so it gets the same warning as the per-session toggle.
 
-Under Docker, `settings.json` lives inside the container. To keep it across rebuilds, mount a directory and point `HUNK_SETTINGS_PATH` into it.
+Docker Compose keeps `settings.json` and uploads in the `hunk-data` volume.
+
+**Appearance**: theme preset, accent colour, density, corners, interface size, line height, terminal cursor, reduced motion, interface and code fonts, code view options, app name and favicon. Uploaded fonts (`.woff2`/`.ttf`, 5 MB) and icons (PNG/SVG, 512 KB) are stored in `HUNK_ASSETS_DIR` (default `~/.hunk/assets`). Uploaded files are served without login, because the login page needs them. An installed PWA keeps its old name and icon until reinstalled.
 
 ## Plugins
 

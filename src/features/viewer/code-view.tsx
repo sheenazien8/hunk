@@ -33,7 +33,7 @@ export function useHighlightedLines(content: string, file: string, { findQuery, 
 // line while find marks are shown.
 export function HighlightedBody({ html, lineHtml }: { html: string; lineHtml: string[] | null }) {
   return lineHtml
-    ? lineHtml.map((h, i) => <span key={i} className="block h-5 whitespace-pre" dangerouslySetInnerHTML={{ __html: h }} />)
+    ? lineHtml.map((h, i) => <span key={i} className="block h-(--code-line,20px) whitespace-pre" dangerouslySetInnerHTML={{ __html: h }} />)
     : <span dangerouslySetInnerHTML={{ __html: html }} />
 }
 

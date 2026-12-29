@@ -25,16 +25,15 @@ export function NumberedCode({ lines, fullPath, target, children }: {
   }, [target, lineCount])
 
   return (
-    <div className="relative flex text-xs font-mono" onMouseLeave={() => setHover(null)}>
+    <div className="code-text relative flex" onMouseLeave={() => setHover(null)}>
       {targetLine !== undefined && (
-        // py-4 (16px) + 20px rows, matching the gutter.
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 h-5 bg-primary/10"
-          style={{ top: 16 + (targetLine - 1) * 20 }}
+          className="pointer-events-none absolute inset-x-0 h-(--code-line,20px) bg-primary/10"
+          style={{ top: `calc(var(--spacing) * 4 + ${targetLine - 1} * var(--code-line, 20px))` }}
         />
       )}
-      <div ref={gutterRef} className="shrink-0 select-none border-r border-border bg-muted/30 py-4 leading-5 text-muted-foreground">
+      <div ref={gutterRef} className="shrink-0 select-none border-r border-border bg-muted/30 py-4 text-muted-foreground">
         {Array.from({ length: lineCount }, (_, i) => {
           const n = i + 1
           const key = `r-${n}`
@@ -47,7 +46,7 @@ export function NumberedCode({ lines, fullPath, target, children }: {
               onClick={e => click(n, key, { x: e.clientX, y: e.clientY })}
               onMouseEnter={() => setHover(n)}
               className={cn(
-                "h-5 min-w-10 pl-3 pr-2 text-right cursor-pointer",
+                "h-(--code-line,20px) min-w-10 pl-3 pr-2 text-right cursor-pointer",
                 copied && "text-green-600 dark:text-green-400",
                 n === targetLine && "font-semibold text-foreground",
                 isAnchor ? "bg-primary! text-primary-foreground!" : inPreview ? "bg-primary/15!" : "hover:bg-accent"
@@ -58,7 +57,7 @@ export function NumberedCode({ lines, fullPath, target, children }: {
           )
         })}
       </div>
-      <pre className="flex-1 overflow-x-auto p-4 leading-5">
+      <pre className="flex-1 overflow-x-auto p-4">
         <code className="hljs p-0!">{children}</code>
       </pre>
       {menu && (

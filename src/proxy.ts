@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server"
 import { getSessionUser } from "./lib/auth"
 
 const PUBLIC_PATHS = ["/login", "/api/auth/login", "/api/auth/logout", "/api/auth/me"]
-const STATIC_PREFIXES = ["/_next/", "/static/", "/favicon.ico", "/manifest.webmanifest", "/icon-", "/apple-touch-icon.png"]
+const STATIC_PREFIXES = ["/_next/", "/static/", "/favicon", "/fonts/", "/manifest.webmanifest", "/icon-", "/apple-touch-icon.png"]
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
@@ -12,6 +12,10 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next()
   }
   if (STATIC_PREFIXES.some((p) => pathname.startsWith(p))) {
+    return NextResponse.next()
+  }
+
+  if (request.method === "GET" && pathname.startsWith("/api/appearance/asset/")) {
     return NextResponse.next()
   }
 

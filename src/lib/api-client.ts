@@ -24,6 +24,7 @@ import type {
   WorktreesResponse,
 } from "@/lib/git/types"
 import type { PluginsResponse } from "@/lib/plugins/types"
+import type { AssetInfo } from "@/lib/settings/appearance"
 import type { SettingsPatch, SettingsResponse } from "@/lib/settings/types"
 
 // Typed wrappers around /api/git/*, /api/acp/* and /api/settings. Every call resolves with the success
@@ -171,6 +172,23 @@ export const api = {
 
     eventsUrl(sessionId: string) {
       return `/api/acp/events?${query({ sessionId })}`
+    },
+  },
+
+  assets: {
+    async list() {
+      return (await request<{ assets: AssetInfo[] }>("/api/appearance/asset")).assets
+    },
+
+    upload(kind: "font" | "icon", file: File) {
+      const body = new FormData()
+      body.set("kind", kind)
+      body.set("file", file)
+      return request<AssetInfo>("/api/appearance/asset", { method: "POST", body })
+    },
+
+    async remove(id: string) {
+      await request(`/api/appearance/asset/${encodeURIComponent(id)}`, { method: "DELETE" })
     },
   },
 

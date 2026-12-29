@@ -1,4 +1,5 @@
 import { SHELL_MAX_LINES } from "@/lib/acp/tail-lines"
+import { type Appearance, DEFAULT_APPEARANCE, parseAppearance } from "./appearance"
 
 // Only things that are safe to change from the browser live here. What runs
 // on the host (agent/plugin commands), which repos are reachable and whether
@@ -38,6 +39,7 @@ export interface Settings {
     ignore: string[] | null
   }
   theme: ThemeSetting
+  appearance: Appearance
 }
 
 export const SHELL_LINES_MAX = 5_000
@@ -52,6 +54,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notifications: { done: true, waiting: true, error: true, sound: true },
   files: { ignore: null },
   theme: "system",
+  appearance: DEFAULT_APPEARANCE,
 }
 
 // GET/PATCH /api/settings
@@ -125,6 +128,7 @@ export function parseSettings(raw: unknown): Settings {
       ignore: ignoreList(files.ignore),
     },
     theme: oneOf(root.theme, ["light", "dark", "system"] as const, d.theme),
+    appearance: parseAppearance(root.appearance),
   }
 }
 

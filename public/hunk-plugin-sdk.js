@@ -21,6 +21,12 @@
     } catch {}
   }
 
+  try {
+    new MutationObserver(function () {
+      if (hunk.context) applyTheme(hunk.context)
+    }).observe(window.parent.document.documentElement, { attributes: true, attributeFilter: ["style", "data-theme"] })
+  } catch {}
+
   window.addEventListener("message", function (e) {
     if (e.source !== window.parent || e.origin !== location.origin) return
     if (!e.data || e.data.type !== "hunk:context") return

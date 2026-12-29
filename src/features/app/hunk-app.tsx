@@ -48,7 +48,7 @@ import { ForcePushDialog } from "@/features/sync/sync-dialogs"
 import { SyncMenu } from "@/features/sync/sync-menu"
 import { SettingsDialog } from "@/features/settings/settings-dialog"
 import { useSettings } from "@/features/settings/use-settings"
-import { applyTheme, useTheme } from "@/features/theme/theme"
+import { applyAppearance, applyTheme, useTheme } from "@/features/theme/theme"
 import { ViewerPanel, type ViewerHandlers } from "@/features/viewer/viewer-panel"
 import { RepoSwitcher } from "@/features/projects/repo-switcher"
 import { useWorktrees } from "@/features/worktrees/use-worktrees"
@@ -85,7 +85,7 @@ function movedTabKey(file: string, entry: BufferEntry, fresh: GitFile[] | null):
   return match ? { file, staged: match.staged, fromAll: false, oldPath: match.oldPath } : raw
 }
 
-export function HunkApp() {
+export function HunkApp({ appName }: { appName: string }) {
   const { isDark } = useTheme()
   const settingsErrorRef = useRef<(message: string) => void>(() => {})
   const settings = useSettings(message => settingsErrorRef.current(message))
@@ -304,6 +304,11 @@ export function HunkApp() {
   useEffect(() => {
     if (settingsLoaded) applyTheme(theme)
   }, [settingsLoaded, theme])
+
+  const appearance = settings.settings.appearance
+  useEffect(() => {
+    if (settingsLoaded) applyAppearance(appearance)
+  }, [settingsLoaded, appearance])
 
   const updateSettings = async (patch: SettingsPatch) => {
     const ok = await settings.update(patch)
@@ -881,6 +886,7 @@ export function HunkApp() {
     <TooltipProvider delayDuration={0}>
       <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
         <AppHeader
+          appName={settingsLoaded ? appearance.appName : appName}
           contextControls={
             <>
               <RepoSwitcher

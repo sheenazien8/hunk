@@ -57,6 +57,7 @@ function OperationBanner({ operation, busyAction, onContinue, onAbort }: {
 export function AppHeader(props: {
   // Breadcrumb: repo switcher / branch picker, sync and stash menus.
   contextControls: ReactNode
+  appName: string
   error: string
   busyAction: ActionName | null
   isDark: boolean
@@ -84,7 +85,7 @@ export function AppHeader(props: {
           <PanelLeft size={16} />
         </Button>
         <HunkMark size={18} className="hidden text-foreground sm:block" />
-        <h1 className="hidden text-base font-semibold sm:block">Hunk</h1>
+        <h1 className="hidden text-base font-semibold sm:block">{props.appName}</h1>
         <span aria-hidden className="mx-1 hidden h-5 w-px bg-border sm:block" />
         <div className="flex min-w-0 flex-1 items-center gap-1">{props.contextControls}</div>
         <div className="hidden flex-1 sm:block" />

@@ -49,6 +49,7 @@ COPY --chown=node:node acp.config.example.json ./acp.config.json
 COPY --from=builder --chown=node:node /app/plugins ./plugins
 COPY --chown=node:node plugins.example.json ./plugins.json
 RUN mkdir -p plugins/kanban/data && chown node:node plugins/kanban/data
+RUN mkdir -p /home/node/.hunk/assets && chown -R node:node /home/node/.hunk
 # The base image's `node` user is uid 1000, which matches the host user that
 # owns the repos mounted from /mnt/storage and /DATA — required for git to
 # write (stage/commit) into them without permission errors.
