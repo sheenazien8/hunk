@@ -10,6 +10,7 @@ export const TAB_CAP = 20
 const TABS_STORAGE_PREFIX = "hunk-tabs-"
 
 export type ViewMode = "unified" | "split" | "raw" | "blame"
+export type DiffMode = "compact" | "full" | "gutter"
 
 // One open editor. The id is stable for the lifetime of the entry and is the
 // only key used to look up / mutate / remove an entry from the buffer.
@@ -21,6 +22,12 @@ export interface BufferEntry {
   // Opened from the All Files tree: shows raw content instead of a diff.
   fromAll: boolean
   diff: string
+  diffError: string
+  diffMode: DiffMode
+  ignoreWhitespace: boolean
+  wordDiff: boolean
+  // Ignoring whitespace left no hunks, but there are some without it.
+  whitespaceOnly: boolean
   diffLoading: boolean
   raw: string
   rawError: string
@@ -113,6 +120,11 @@ export function newEntry(repo: string, key: TabKey, defaults: EntryDefaults = DE
     staged,
     fromAll,
     diff: "",
+    diffError: "",
+    diffMode: "compact",
+    ignoreWhitespace: false,
+    wordDiff: false,
+    whitespaceOnly: false,
     diffLoading: false,
     raw: "",
     rawError: "",

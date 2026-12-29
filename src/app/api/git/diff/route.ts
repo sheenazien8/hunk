@@ -20,6 +20,6 @@ export const GET = withErrors("Failed to load diff", async req => {
   const commit = params.get("commit")
   const diff = commit
     ? await getCommitDiff(repo, commit, { file, oldPath })
-    : await getDiff(repo, { file, oldPath, side: sideFromParam(params.get("staged")) })
+    : await getDiff(repo, { file, oldPath, side: sideFromParam(params.get("staged")), full: params.get("full") === "1", ignoreWhitespace: params.get("w") === "1" })
   return NextResponse.json({ diff })
 })

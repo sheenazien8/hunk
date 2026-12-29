@@ -66,6 +66,38 @@ describe("getDiff", () => {
     expect(await getDiff(repo.dir, { file: "a.txt", side: "staged" })).toContain("+first")
   })
 
+  it("returns every line with full, on all sides and with an unborn HEAD", async () => {
+    const lines = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`)
+    const text = () => `${lines.join("\n")}\n`
+    repo.write("a.txt", text())
+    repo.git("add", "a.txt")
+    expect(await getDiff(repo.dir, { file: "a.txt", side: "staged", full: true })).toContain("+line 30")
+    commitAll()
+    lines[14] = "staged change"
+    repo.write("a.txt", text())
+    repo.git("add", "a.txt")
+    lines[15] = "unstaged change"
+    repo.write("a.txt", text())
+    for (const side of ["staged", "unstaged", "head"] as const) {
+      expect(await getDiff(repo.dir, { file: "a.txt", side })).not.toContain(" line 1\n")
+      const diff = await getDiff(repo.dir, { file: "a.txt", side, full: true })
+      expect(diff).toContain(" line 1\n")
+      expect(diff).toContain(" line 30\n")
+    }
+  })
+
+  it("ignores whitespace changes on every side", async () => {
+    repo.write("a.txt", "a  b\nc\n")
+    commitAll()
+    repo.write("a.txt", "a b\n\tc\n")
+    for (const side of ["unstaged", "head"] as const) {
+      expect(await getDiff(repo.dir, { file: "a.txt", side })).toContain("@@")
+      expect(await getDiff(repo.dir, { file: "a.txt", side, ignoreWhitespace: true })).not.toContain("@@")
+    }
+    repo.git("add", "a.txt")
+    expect(await getDiff(repo.dir, { file: "a.txt", side: "staged", ignoreWhitespace: true })).not.toContain("@@")
+  })
+
   it("keeps rename detection when given the old path", async () => {
     repo.write("old.txt", "same content\nline 2\nline 3\n")
     commitAll()

@@ -109,15 +109,18 @@ export function useBuffer(repoPath: string, statusLoading: boolean, defaults: En
       if (isImageFile(entry.file) || isPdfFile(entry.file) || (isBinaryFile(entry.file) && entry.fromAll)) {
         return
       }
-      const diff = entry.fromAll ? "" : await api.diff(repoPath, entry.file, entry.staged, entry.oldPath)
-      update(entry.id, { diff })
-      if (entry.fromAll || entry.viewMode === "raw" || isUnmergedDiff(diff)) {
+      const load = (ignoreWhitespace: boolean) =>
+        api.diff(repoPath, entry.file, entry.staged, entry.oldPath, { full: entry.diffMode !== "compact", ignoreWhitespace })
+      const diff = entry.fromAll ? "" : await load(entry.ignoreWhitespace)
+      const plain = !entry.fromAll && entry.ignoreWhitespace && !hasHunks(diff) ? await load(false) : diff
+      update(entry.id, { diff, diffError: "", whitespaceOnly: plain !== diff && hasHunks(plain) })
+      if (entry.fromAll || entry.viewMode === "raw" || isUnmergedDiff(plain)) {
         await fetchRaw(entry)
       }
       if (entry.viewMode === "blame") await fetchBlame(entry)
       if (entry.mdRender && isMarkdownFile(entry.file)) update(entry.id, { md: await api.content(repoPath, entry.file) ?? "" })
-    } catch {
-      update(entry.id, { diff: "" })
+    } catch (e) {
+      update(entry.id, { diff: "", diffError: e instanceof Error ? e.message : "Failed to load diff" })
     } finally {
       inFlightRef.current.delete(entry.id)
       update(entry.id, { diffLoading: false })
@@ -192,6 +195,10 @@ export function useBuffer(repoPath: string, statusLoading: boolean, defaults: En
     fetchEntry,
     loadMarkdown,
   }
+}
+
+function hasHunks(diff: string) {
+  return /^@@/m.test(diff)
 }
 
 // `git diff` of an unmerged path is a combined diff ("diff --cc"), or just
