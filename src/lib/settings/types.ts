@@ -6,6 +6,7 @@ import { type Appearance, DEFAULT_APPEARANCE, parseAppearance } from "./appearan
 // shell commands are allowed stay env/config-file only.
 
 export type DiffView = "split" | "unified"
+export type DiffMode = "compact" | "full" | "gutter"
 export type ThemeSetting = "light" | "dark" | "system"
 
 export interface Settings {
@@ -23,6 +24,10 @@ export interface Settings {
   viewer: {
     defaultDiffView: DiffView
     renderMarkdown: boolean
+    diffMode: DiffMode
+    ignoreWhitespace: boolean
+    wordDiff: boolean
+    syntaxHighlight: boolean
   }
   git: {
     confirmPush: boolean
@@ -49,7 +54,7 @@ const PATTERN_MAX = 200
 
 export const DEFAULT_SETTINGS: Settings = {
   agent: { autoApproveDefault: false, defaultAgent: "", shellMaxLines: SHELL_MAX_LINES, shellTimeout: 300 },
-  viewer: { defaultDiffView: "split", renderMarkdown: false },
+  viewer: { defaultDiffView: "split", renderMarkdown: false, diffMode: "compact", ignoreWhitespace: false, wordDiff: false, syntaxHighlight: true },
   git: { confirmPush: false },
   notifications: { done: true, waiting: true, error: true, sound: true },
   files: { ignore: null },
@@ -114,6 +119,10 @@ export function parseSettings(raw: unknown): Settings {
     viewer: {
       defaultDiffView: oneOf(viewer.defaultDiffView, ["split", "unified"] as const, d.viewer.defaultDiffView),
       renderMarkdown: bool(viewer.renderMarkdown, d.viewer.renderMarkdown),
+      diffMode: oneOf(viewer.diffMode, ["compact", "full", "gutter"] as const, d.viewer.diffMode),
+      ignoreWhitespace: bool(viewer.ignoreWhitespace, d.viewer.ignoreWhitespace),
+      wordDiff: bool(viewer.wordDiff, d.viewer.wordDiff),
+      syntaxHighlight: bool(viewer.syntaxHighlight, d.viewer.syntaxHighlight),
     },
     git: {
       confirmPush: bool(git.confirmPush, d.git.confirmPush),

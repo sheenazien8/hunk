@@ -20,7 +20,7 @@ export function HighlightSegments({ segments, changedClass }: { segments: Highli
             {seg.text}
           </mark>
         ) : (
-          <span key={i} className={seg.changed ? changedClass : undefined}>{seg.text}</span>
+          <span key={i} className={cn(seg.className, seg.changed && changedClass) || undefined}>{seg.text}</span>
         )
       )}
     </>

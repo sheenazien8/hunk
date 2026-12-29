@@ -95,7 +95,7 @@ function IgnoreEditor({ value, defaults, onSave }: { value: string[] | null; def
   )
 }
 
-const TABS = [["general", "General"], ["appearance", "Appearance"], ["agent", "Agent"], ["notifications", "Notifications"]] as const
+const TABS = [["general", "General"], ["git", "Git"], ["appearance", "Appearance"], ["agent", "Agent"], ["notifications", "Notifications"]] as const
 
 export function SettingsDialog({ open, onOpenChange, state, confirm }: {
   open: boolean
@@ -137,7 +137,19 @@ export function SettingsDialog({ open, onOpenChange, state, confirm }: {
           <div className="min-h-0 flex-1 overflow-y-auto">
             <TabsContent value="general" className="mt-0">
             <Section title="Viewer">
-              <Row label="Default diff view" hint="For newly opened tabs.">
+              <Row label="Render Markdown" hint="Markdown files open rendered." htmlFor="settings-md">
+                <Switch id="settings-md" checked={settings.viewer.renderMarkdown} onChange={v => void update({ viewer: { renderMarkdown: v } })} />
+              </Row>
+            </Section>
+
+            <Section title="Files">
+              <IgnoreEditor value={settings.files.ignore} defaults={ignoreDefaults} onSave={v => void update({ files: { ignore: v } })} />
+            </Section>
+            </TabsContent>
+            <TabsContent value="git" className="mt-0">
+            <Section title="Diff">
+              <p className="pt-2 text-xs text-muted-foreground">Defaults for newly opened tabs.</p>
+              <Row label="Default diff view">
                 <Segmented
                   label="Default diff view"
                   value={settings.viewer.defaultDiffView}
@@ -145,8 +157,22 @@ export function SettingsDialog({ open, onOpenChange, state, confirm }: {
                   onChange={v => void update({ viewer: { defaultDiffView: v } })}
                 />
               </Row>
-              <Row label="Render Markdown" hint="Markdown files open rendered." htmlFor="settings-md">
-                <Switch id="settings-md" checked={settings.viewer.renderMarkdown} onChange={v => void update({ viewer: { renderMarkdown: v } })} />
+              <Row label="Diff display" hint="Full file and Gutter show every line.">
+                <Segmented
+                  label="Diff display"
+                  value={settings.viewer.diffMode}
+                  options={[{ value: "compact", label: "Compact" }, { value: "full", label: "Full file" }, { value: "gutter", label: "Gutter" }]}
+                  onChange={v => void update({ viewer: { diffMode: v } })}
+                />
+              </Row>
+              <Row label="Syntax highlighting" htmlFor="settings-syntax">
+                <Switch id="settings-syntax" checked={settings.viewer.syntaxHighlight} onChange={v => void update({ viewer: { syntaxHighlight: v } })} />
+              </Row>
+              <Row label="Ignore whitespace" htmlFor="settings-whitespace">
+                <Switch id="settings-whitespace" checked={settings.viewer.ignoreWhitespace} onChange={v => void update({ viewer: { ignoreWhitespace: v } })} />
+              </Row>
+              <Row label="Word diff" hint="Highlight changed words." htmlFor="settings-words">
+                <Switch id="settings-words" checked={settings.viewer.wordDiff} onChange={v => void update({ viewer: { wordDiff: v } })} />
               </Row>
             </Section>
 
@@ -154,10 +180,6 @@ export function SettingsDialog({ open, onOpenChange, state, confirm }: {
               <Row label="Confirm before push" htmlFor="settings-push">
                 <Switch id="settings-push" checked={settings.git.confirmPush} onChange={v => void update({ git: { confirmPush: v } })} />
               </Row>
-            </Section>
-
-            <Section title="Files">
-              <IgnoreEditor value={settings.files.ignore} defaults={ignoreDefaults} onSave={v => void update({ files: { ignore: v } })} />
             </Section>
             </TabsContent>
             <TabsContent value="appearance" className="mt-0">

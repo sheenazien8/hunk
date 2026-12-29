@@ -12,7 +12,7 @@ describe("parseSettings", () => {
   it("keeps valid values", () => {
     const settings = {
       agent: { autoApproveDefault: true, defaultAgent: "pi", shellMaxLines: 400, shellTimeout: 60 },
-      viewer: { defaultDiffView: "unified", renderMarkdown: true },
+      viewer: { defaultDiffView: "unified", renderMarkdown: true, diffMode: "gutter", ignoreWhitespace: true, wordDiff: true, syntaxHighlight: false },
       git: { confirmPush: true },
       files: { ignore: ["node_modules", "*.log"] },
       notifications: { done: false, waiting: true, error: false, sound: false },
@@ -25,7 +25,7 @@ describe("parseSettings", () => {
   it("falls back per value for invalid ones", () => {
     const parsed = parseSettings({
       agent: { autoApproveDefault: "yes", defaultAgent: 3, shellMaxLines: -1, shellTimeout: 1.5 },
-      viewer: { defaultDiffView: "raw", renderMarkdown: 1 },
+      viewer: { defaultDiffView: "raw", renderMarkdown: 1, diffMode: "all", ignoreWhitespace: "yes", wordDiff: 1, syntaxHighlight: "no" },
       theme: "blue",
     })
     expect(parsed).toEqual(DEFAULT_SETTINGS)

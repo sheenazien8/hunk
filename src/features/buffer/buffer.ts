@@ -1,6 +1,7 @@
 import { isMarkdownFile } from "@/features/files/file-types"
 import { isUnder, remapPath } from "@/features/sidebar/file-ops"
 import type { BlameResponse, CommitResponse } from "@/lib/git/types"
+import type { DiffMode } from "@/lib/settings/types"
 
 // The buffer is the list of open tabs. Each entry holds everything the viewer
 // needs for one (file, staged side, source) combination — or, for a commit
@@ -10,7 +11,7 @@ export const TAB_CAP = 20
 const TABS_STORAGE_PREFIX = "hunk-tabs-"
 
 export type ViewMode = "unified" | "split" | "raw" | "blame"
-export type DiffMode = "compact" | "full" | "gutter"
+export type { DiffMode }
 
 // One open editor. The id is stable for the lifetime of the entry and is the
 // only key used to look up / mutate / remove an entry from the buffer.
@@ -26,6 +27,7 @@ export interface BufferEntry {
   diffMode: DiffMode
   ignoreWhitespace: boolean
   wordDiff: boolean
+  syntaxHighlight: boolean
   // Ignoring whitespace left no hunks, but there are some without it.
   whitespaceOnly: boolean
   diffLoading: boolean
@@ -108,9 +110,13 @@ export function makeTabId(repo: string, { file, staged, fromAll, commit, plugin,
 export interface EntryDefaults {
   viewMode: "split" | "unified"
   renderMarkdown: boolean
+  diffMode: DiffMode
+  ignoreWhitespace: boolean
+  wordDiff: boolean
+  syntaxHighlight: boolean
 }
 
-export const DEFAULT_ENTRY: EntryDefaults = { viewMode: "split", renderMarkdown: false }
+export const DEFAULT_ENTRY: EntryDefaults = { viewMode: "split", renderMarkdown: false, diffMode: "compact", ignoreWhitespace: false, wordDiff: false, syntaxHighlight: true }
 
 export function newEntry(repo: string, key: TabKey, defaults: EntryDefaults = DEFAULT_ENTRY): BufferEntry {
   const { file, staged, fromAll, oldPath, commit, commitFile, plugin, terminal } = key
@@ -121,9 +127,10 @@ export function newEntry(repo: string, key: TabKey, defaults: EntryDefaults = DE
     fromAll,
     diff: "",
     diffError: "",
-    diffMode: "compact",
-    ignoreWhitespace: false,
-    wordDiff: false,
+    diffMode: defaults.diffMode,
+    ignoreWhitespace: defaults.ignoreWhitespace,
+    wordDiff: defaults.wordDiff,
+    syntaxHighlight: defaults.syntaxHighlight,
     whitespaceOnly: false,
     diffLoading: false,
     raw: "",

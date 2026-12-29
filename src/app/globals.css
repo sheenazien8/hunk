@@ -473,6 +473,9 @@ code.hljs {
 .dark .hljs-selector-pseudo {
   color: #7ee787;
 }
+.dark .hljs-subst {
+  color: #c9d1d9;
+}
 .dark .hljs-section {
   color: #1f6feb;
   font-weight: bold;

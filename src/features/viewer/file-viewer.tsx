@@ -153,7 +153,7 @@ export function FileViewer({ entry, repoPath, fullPath, conflicted, onEditChange
   } else if (entry.whitespaceOnly) {
     body = <Placeholder text="Only whitespace changes" />
   } else if (entry.diff) {
-    body = <DiffView raw={entry.diff} view={entry.viewMode === "split" ? "split" : "unified"} mode={entry.diffMode} wordDiff={entry.wordDiff} fullPath={fullPath} {...find} />
+    body = <DiffView raw={entry.diff} view={entry.viewMode === "split" ? "split" : "unified"} mode={entry.diffMode} wordDiff={entry.wordDiff} syntaxFile={entry.syntaxHighlight ? entry.file : undefined} fullPath={fullPath} {...find} />
   } else {
     body = <Placeholder text="No changes for this file" />
   }

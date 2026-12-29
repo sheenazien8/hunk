@@ -94,8 +94,11 @@ export function HunkApp({ appName }: { appName: string }) {
   const projectsErrorRef = useRef<(message: string) => void>(() => {})
   const projectState = useProjects(message => projectsErrorRef.current(message))
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const { defaultDiffView, renderMarkdown } = settings.settings.viewer
-  const entryDefaults = useMemo(() => ({ viewMode: defaultDiffView, renderMarkdown }), [defaultDiffView, renderMarkdown])
+  const { defaultDiffView, renderMarkdown, diffMode, ignoreWhitespace, wordDiff, syntaxHighlight } = settings.settings.viewer
+  const entryDefaults = useMemo(
+    () => ({ viewMode: defaultDiffView, renderMarkdown, diffMode, ignoreWhitespace, wordDiff, syntaxHighlight }),
+    [defaultDiffView, renderMarkdown, diffMode, ignoreWhitespace, wordDiff, syntaxHighlight]
+  )
   // Seeded once the project list arrives (see the initial-load effect): the
   // first project, unless the URL picks another. `projectDir` is the
   // projects.json entry; `repoPath` is the worktree of it every git call runs

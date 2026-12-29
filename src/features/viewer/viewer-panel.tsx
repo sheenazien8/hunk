@@ -53,7 +53,7 @@ export interface ViewerHandlers {
   toggleStaged: (entry: BufferEntry) => void
   toggleMarkdown: (entry: BufferEntry) => void
   setViewMode: (entry: BufferEntry, mode: ViewMode) => void
-  setDiffOptions: (entry: BufferEntry, options: Partial<Pick<BufferEntry, "diffMode" | "ignoreWhitespace" | "wordDiff">>) => void
+  setDiffOptions: (entry: BufferEntry, options: Partial<Pick<BufferEntry, "diffMode" | "ignoreWhitespace" | "wordDiff" | "syntaxHighlight">>) => void
   delete: (file: string) => void
   toggleFind: () => void
   toggleBlame: (entry: BufferEntry) => void
@@ -78,7 +78,7 @@ function IconTip({ tip, children }: { tip: string; children: ReactNode }) {
   )
 }
 
-// One segment of the Split / Unified / Raw control.
+// One segment of the Split / Unified control.
 function ViewToggle({ label, active, onClick, children }: { label: string; active: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
@@ -256,9 +256,6 @@ export function ViewerPanel({ active, repoPath, fullPath, conflicted, busyAction
                       <ViewToggle label="Unified" active={active.viewMode === "unified"} onClick={() => on.setViewMode(active, "unified")}>
                         <AlignJustify size={13} />
                       </ViewToggle>
-                      <ViewToggle label="Raw file" active={active.viewMode === "raw"} onClick={() => on.setViewMode(active, "raw")}>
-                        <FileCode size={13} />
-                      </ViewToggle>
                     </div>
                   )}
                 </>
@@ -297,6 +294,14 @@ export function ViewerPanel({ active, repoPath, fullPath, conflicted, busyAction
                       <Eye /> Render Markdown
                     </MenuToggle>
                   )}
+                  {fileTools && !isPreview && !editing && !resolving && !active.fromAll && (
+                    <MenuToggle
+                      on={active.viewMode === "raw"}
+                      onSelect={() => on.setViewMode(active, active.viewMode === "raw" ? "split" : "raw")}
+                    >
+                      <FileCode /> Raw file
+                    </MenuToggle>
+                  )}
                   {fileTools && !isPreview && !editing && !resolving && (
                     <MenuToggle on={isBlame} onSelect={() => on.toggleBlame(active)}>
                       <ScanText /> Blame
@@ -330,6 +335,9 @@ export function ViewerPanel({ active, repoPath, fullPath, conflicted, busyAction
                       </MenuToggle>
                       <MenuToggle on={active.wordDiff} disabled={noDiff} onSelect={() => on.setDiffOptions(active, { wordDiff: !active.wordDiff })}>
                         Word diff
+                      </MenuToggle>
+                      <MenuToggle on={active.syntaxHighlight} disabled={noDiff} onSelect={() => on.setDiffOptions(active, { syntaxHighlight: !active.syntaxHighlight })}>
+                        Syntax highlighting
                       </MenuToggle>
                       <DropdownMenuSeparator />
                     </>

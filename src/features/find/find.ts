@@ -12,6 +12,7 @@ export interface HighlightSegment {
   active: boolean
   globalIndex?: number
   changed?: boolean
+  className?: string
 }
 
 function escapeRegExp(value: string) {
@@ -88,17 +89,23 @@ export function highlightTextSegments(
   return { segments, count }
 }
 
-// Cuts segments at the range boundaries and flags the pieces inside a range.
-export function markChanged(segments: HighlightSegment[], ranges: [number, number][]): HighlightSegment[] {
+// Cuts segments at the range boundaries; `patch` gets the index of the range
+// each piece is in, or -1.
+export function cutSegments(
+  segments: HighlightSegment[],
+  ranges: readonly (readonly [number, number, ...unknown[]])[],
+  patch: (range: number) => Partial<HighlightSegment>
+): HighlightSegment[] {
+  const bounds = ranges.flatMap(([start, end]) => [start, end])
   let at = 0
   return segments.flatMap(segment => {
     const start = at
     const end = (at += segment.text.length)
-    const cuts = [start, ...ranges.flat().filter(c => c > start && c < end), end]
+    const cuts = [start, ...bounds.filter(c => c > start && c < end), end]
     return cuts.slice(0, -1).map((from, i) => ({
       ...segment,
+      ...patch(ranges.findIndex(([a, b]) => from >= a && from < b)),
       text: segment.text.slice(from - start, cuts[i + 1] - start),
-      changed: ranges.some(([a, b]) => from >= a && from < b),
     }))
   })
 }

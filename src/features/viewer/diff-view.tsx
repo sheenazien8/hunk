@@ -3,15 +3,18 @@ import { Check } from "lucide-react"
 import { LineMenu } from "@/features/clipboard/line-menu"
 import type { DiffMode } from "@/features/buffer/buffer"
 import { useCopyRange } from "@/features/clipboard/use-copy-range"
-import { findMatches, highlightChunks, markChanged, type HighlightSegment } from "@/features/find/find"
+import { findMatches, highlightChunks, cutSegments, type HighlightSegment } from "@/features/find/find"
 import { HighlightSegments, ScrollToActiveMatch } from "@/features/find/highlight-segments"
 import { parseDiff } from "@/lib/git/parse-diff"
 import { cn } from "@/lib/utils"
 import { pairedWordRanges } from "@/lib/word-diff"
+import { diffTokens } from "./diff-syntax"
 import type { FindProps } from "./types"
 
-const addBg = "bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-300"
-const removeBg = "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-300"
+const addBg = "bg-green-50 dark:bg-green-950"
+const removeBg = "bg-red-50 dark:bg-red-950"
+const addText = "text-green-800 dark:text-green-300"
+const removeText = "text-red-800 dark:text-red-300"
 const addWord = "rounded-sm bg-green-200 dark:bg-green-800"
 const removeWord = "rounded-sm bg-red-200 dark:bg-red-800"
 const addMarker = "text-green-700 dark:text-green-400"
@@ -19,11 +22,13 @@ const removeMarker = "text-red-700 dark:text-red-400"
 const ctxText = "text-neutral-700 dark:text-neutral-300"
 const hunkBg = "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
 
-export function DiffView({ raw, view, mode = "compact", wordDiff, fullPath, findQuery, findCaseSensitive, findMatchIndex }: FindProps & {
+export function DiffView({ raw, view, mode = "compact", wordDiff, syntaxFile, fullPath, findQuery, findCaseSensitive, findMatchIndex }: FindProps & {
   raw: string
   view: "unified" | "split"
   mode?: DiffMode
   wordDiff?: boolean
+  // Highlight syntax using this file's language.
+  syntaxFile?: string
   fullPath: string
 }) {
   const hunks = useMemo(() => parseDiff(raw), [raw])
@@ -46,6 +51,8 @@ export function DiffView({ raw, view, mode = "compact", wordDiff, fullPath, find
   }, [hunks, showHeader, findActive, findQuery, findCaseSensitive, findMatchIndex])
 
   const words = useMemo(() => (wordDiff ? hunks.map(hunk => pairedWordRanges(hunk.lines)) : null), [hunks, wordDiff])
+
+  const syntax = useMemo(() => (syntaxFile ? hunks.map(hunk => diffTokens(hunk.lines, syntaxFile)) : null), [hunks, syntaxFile])
 
   if (hunks.length === 0) {
     const rename = raw.match(/^rename from (.+)\nrename to (.+)$/m)
@@ -93,12 +100,15 @@ export function DiffView({ raw, view, mode = "compact", wordDiff, fullPath, find
                   ? "bg-primary/15!"
                   : ""
               const ranges = words?.[hi].get(li)
-              const segments = highlighted?.[hi].lines[li] ?? (ranges && [{ kind: "text" as const, text: line.content, active: false }])
+              const tokens = syntax?.[hi]?.[li]
+              let segments = highlighted?.[hi].lines[li]
+              if (ranges || tokens) {
+                segments ??= [{ kind: "text", text: line.content, active: false }]
+                if (ranges) segments = cutSegments(segments, ranges, i => ({ changed: i >= 0 }))
+                if (tokens) segments = cutSegments(segments, tokens, i => ({ className: tokens[i]?.[2] }))
+              }
               const content = segments ? (
-                <HighlightSegments
-                  segments={ranges ? markChanged(segments, ranges) : segments}
-                  changedClass={line.type === "add" ? addWord : removeWord}
-                />
+                <HighlightSegments segments={segments} changedClass={line.type === "add" ? addWord : removeWord} />
               ) : line.content
               const rowProps = {
                 onClick: (e: MouseEvent) => click(lineNo, key, { x: e.clientX, y: e.clientY }),
@@ -106,8 +116,9 @@ export function DiffView({ raw, view, mode = "compact", wordDiff, fullPath, find
               }
               const check = <Check size={12} className="inline-block align-middle" />
               const prefix = line.type === "add" ? "+" : line.type === "remove" ? "-" : " "
-              const changeBg = line.type === "add" ? addBg : line.type === "remove" ? removeBg : ctxText
-              const bg = gutter ? ctxText : changeBg
+              const changeBg = line.type === "add" ? addBg : line.type === "remove" ? removeBg : undefined
+              const changeText = line.type === "add" ? addText : line.type === "remove" ? removeText : ctxText
+              const bg = cn(!gutter && changeBg, gutter || tokens ? ctxText : changeText)
               const marker = gutter ? (line.type === "add" ? addMarker : line.type === "remove" ? removeMarker : undefined) : undefined
 
               if (view === "split") {
