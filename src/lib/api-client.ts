@@ -85,8 +85,8 @@ export const api = {
     return request<AllFilesResponse>(`/api/git/all-files?${query({ repo })}`)
   },
 
-  async diff(repo: string, file: string, staged: boolean, oldPath?: string) {
-    const qs = query({ repo, file, staged: staged ? "1" : "0", oldPath })
+  async diff(repo: string, file: string, staged: boolean, oldPath?: string, opts: { full?: boolean; ignoreWhitespace?: boolean } = {}) {
+    const qs = query({ repo, file, staged: staged ? "1" : "0", oldPath, full: opts.full ? "1" : undefined, w: opts.ignoreWhitespace ? "1" : undefined })
     return (await request<DiffResponse>(`/api/git/diff?${qs}`)).diff
   },
 

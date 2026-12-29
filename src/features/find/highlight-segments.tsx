@@ -2,7 +2,7 @@ import { useEffect } from "react"
 import { cn } from "@/lib/utils"
 import type { HighlightSegment } from "./find"
 
-export function HighlightSegments({ segments }: { segments: HighlightSegment[] }) {
+export function HighlightSegments({ segments, changedClass }: { segments: HighlightSegment[]; changedClass?: string }) {
   return (
     <>
       {segments.map((seg, i) =>
@@ -20,7 +20,7 @@ export function HighlightSegments({ segments }: { segments: HighlightSegment[] }
             {seg.text}
           </mark>
         ) : (
-          <span key={i}>{seg.text}</span>
+          <span key={i} className={seg.changed ? changedClass : undefined}>{seg.text}</span>
         )
       )}
     </>

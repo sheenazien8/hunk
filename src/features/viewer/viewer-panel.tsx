@@ -34,7 +34,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Separator } from "@/components/ui/separator"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import type { BufferEntry, ViewMode } from "@/features/buffer/buffer"
+import type { BufferEntry, DiffMode, ViewMode } from "@/features/buffer/buffer"
 import { basename, isImageFile, isMarkdownFile, isPdfFile } from "@/features/files/file-types"
 import { FindBar } from "@/features/find/find-bar"
 import type { Find } from "@/features/find/use-find"
@@ -53,6 +53,7 @@ export interface ViewerHandlers {
   toggleStaged: (entry: BufferEntry) => void
   toggleMarkdown: (entry: BufferEntry) => void
   setViewMode: (entry: BufferEntry, mode: ViewMode) => void
+  setDiffOptions: (entry: BufferEntry, options: Partial<Pick<BufferEntry, "diffMode" | "ignoreWhitespace" | "wordDiff">>) => void
   delete: (file: string) => void
   toggleFind: () => void
   toggleBlame: (entry: BufferEntry) => void
@@ -65,6 +66,8 @@ export interface ViewerHandlers {
   // Stage a conflicted file (git add).
   markResolved: (entry: BufferEntry) => void
 }
+
+const DIFF_MODES: [DiffMode, string][] = [["compact", "Compact"], ["full", "Full file"], ["gutter", "Gutter"]]
 
 function IconTip({ tip, children }: { tip: string; children: ReactNode }) {
   return (
@@ -94,9 +97,9 @@ function ViewToggle({ label, active, onClick, children }: { label: string; activ
 }
 
 // An overflow-menu item that is on or off (trailing check when on).
-function MenuToggle({ on, onSelect, children }: { on: boolean; onSelect: () => void; children: ReactNode }) {
+function MenuToggle({ on, onSelect, disabled, children }: { on: boolean; onSelect: () => void; disabled?: boolean; children: ReactNode }) {
   return (
-    <DropdownMenuItem onSelect={onSelect} aria-checked={on} role="menuitemcheckbox">
+    <DropdownMenuItem onSelect={onSelect} disabled={disabled} aria-checked={on} role="menuitemcheckbox">
       {children}
       {on && <Check className="ml-auto text-primary" />}
     </DropdownMenuItem>
@@ -136,6 +139,8 @@ export function ViewerPanel({ active, repoPath, fullPath, conflicted, busyAction
   const isBlame = active?.viewMode === "blame"
   // Images and PDFs are preview-only: no diff modes, find or blame.
   const isPreview = fileTools && (isImageFile(active.file) || isPdfFile(active.file))
+
+  const noDiff = !!active && (active.fromAll || active.viewMode === "raw" || isBlame || active.mdRender || active.diffLoading)
 
   return (
     <Card ref={cardRef} className="diff-card flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -301,6 +306,33 @@ export function ViewerPanel({ active, repoPath, fullPath, conflicted, busyAction
                     <DropdownMenuItem onSelect={() => on.showHistory(active.file)}>
                       <History /> File history
                     </DropdownMenuItem>
+                  )}
+                  {fileTools && !isPreview && !editing && !resolving && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <div role="group" aria-label="Diff display">
+                        <div aria-hidden className="px-2 py-1 text-xs text-muted-foreground">Diff display</div>
+                        {DIFF_MODES.map(([mode, label]) => (
+                          <DropdownMenuItem
+                            key={mode}
+                            role="menuitemradio"
+                            aria-checked={active.diffMode === mode}
+                            disabled={noDiff}
+                            onSelect={() => on.setDiffOptions(active, { diffMode: mode })}
+                          >
+                            {label}
+                            {active.diffMode === mode && <Check className="ml-auto text-primary" />}
+                          </DropdownMenuItem>
+                        ))}
+                      </div>
+                      <MenuToggle on={active.ignoreWhitespace} disabled={noDiff} onSelect={() => on.setDiffOptions(active, { ignoreWhitespace: !active.ignoreWhitespace })}>
+                        Ignore whitespace
+                      </MenuToggle>
+                      <MenuToggle on={active.wordDiff} disabled={noDiff} onSelect={() => on.setDiffOptions(active, { wordDiff: !active.wordDiff })}>
+                        Word diff
+                      </MenuToggle>
+                      <DropdownMenuSeparator />
+                    </>
                   )}
                   <DropdownMenuItem onSelect={toggleFullscreen}>
                     {isFullscreen ? <Minimize /> : <Maximize />} {isFullscreen ? "Exit fullscreen" : "Fullscreen"}

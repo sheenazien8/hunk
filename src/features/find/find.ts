@@ -11,6 +11,7 @@ export interface HighlightSegment {
   text: string
   active: boolean
   globalIndex?: number
+  changed?: boolean
 }
 
 function escapeRegExp(value: string) {
@@ -85,6 +86,21 @@ export function highlightTextSegments(
     segments.push({ kind: "text", text: text.slice(last), active: false })
   }
   return { segments, count }
+}
+
+// Cuts segments at the range boundaries and flags the pieces inside a range.
+export function markChanged(segments: HighlightSegment[], ranges: [number, number][]): HighlightSegment[] {
+  let at = 0
+  return segments.flatMap(segment => {
+    const start = at
+    const end = (at += segment.text.length)
+    const cuts = [start, ...ranges.flat().filter(c => c > start && c < end), end]
+    return cuts.slice(0, -1).map((from, i) => ({
+      ...segment,
+      text: segment.text.slice(from - start, cuts[i + 1] - start),
+      changed: ranges.some(([a, b]) => from >= a && from < b),
+    }))
+  })
 }
 
 // Highlights matches across a list of text chunks (lines) that were joined

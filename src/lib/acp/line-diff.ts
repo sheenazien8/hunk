@@ -1,7 +1,7 @@
 // Turns an ACP tool-call diff ({ oldText, newText }) into unified diff text,
 // so it renders with the same DiffView as git diffs.
 
-type Op = { type: " " | "-" | "+"; line: string }
+export type Op = { type: " " | "-" | "+"; line: string }
 
 // Above this many LCS cells the diff degrades to "all removed, all added".
 const MAX_CELLS = 4_000_000
@@ -11,7 +11,7 @@ function splitText(text: string | null | undefined): string[] {
   return text.replace(/\n$/, "").split("\n")
 }
 
-function diffLines(a: string[], b: string[]): Op[] {
+export function diffLines(a: string[], b: string[]): Op[] {
   // Common prefix/suffix never need the LCS table.
   let start = 0
   while (start < a.length && start < b.length && a[start] === b[start]) start++

@@ -813,6 +813,13 @@ export function HunkApp({ appName }: { appName: string }) {
       buffer.update(entry.id, { viewMode: mode })
       if (mode === "raw" && (!entry.raw || entry.rawError)) void buffer.fetchRaw(entry)
     },
+    setDiffOptions: (entry, options) => {
+      buffer.update(entry.id, options)
+      const next = { ...entry, ...options }
+      const refetch = next.ignoreWhitespace !== entry.ignoreWhitespace
+        || (next.diffMode === "compact") !== (entry.diffMode === "compact")
+      if (refetch) void buffer.fetchEntry(next)
+    },
     delete: file => requestDelete([file]),
     toggleFind: () => (active?.findOpen ? find.close() : openFind()),
     toggleBlame: entry => {
