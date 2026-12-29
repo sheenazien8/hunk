@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button"
 import type { ConfirmRequest } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { NotificationToggle } from "@/features/notifications/notification-settings"
 import { api } from "@/lib/api-client"
 import type { AgentInfo } from "@/lib/acp/types"
@@ -94,6 +95,8 @@ function IgnoreEditor({ value, defaults, onSave }: { value: string[] | null; def
   )
 }
 
+const TABS = [["general", "General"], ["appearance", "Appearance"], ["agent", "Agent"], ["notifications", "Notifications"]] as const
+
 export function SettingsDialog({ open, onOpenChange, state, confirm }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -120,85 +123,97 @@ export function SettingsDialog({ open, onOpenChange, state, confirm }: {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-dvh max-w-none flex-col gap-0 overflow-hidden p-0 sm:h-auto sm:max-h-[85vh] sm:max-w-xl">
+      <DialogContent className="flex h-dvh max-w-none flex-col gap-0 overflow-hidden p-0 sm:h-[85vh] sm:max-h-[40rem] sm:max-w-3xl">
         <DialogHeader className="border-b border-border px-4 py-3 text-left sm:px-6">
           <DialogTitle>Settings</DialogTitle>
           <DialogDescription>Saved on the server and shared by every device.</DialogDescription>
         </DialogHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <Section title="Agent">
-            <Row label="Auto mode for new sessions" hint="Sessions start without permission prompts. Questions are still asked." htmlFor="settings-auto">
-              <Switch id="settings-auto" checked={settings.agent.autoApproveDefault} onChange={v => void setAutoApprove(v)} />
-            </Row>
-            <Row label="Default agent" hint="Used when this browser has no last-used agent." htmlFor="settings-agent">
-              <select
-                id="settings-agent"
-                value={settings.agent.defaultAgent}
-                onChange={e => void update({ agent: { defaultAgent: e.target.value } })}
-                className="h-8 max-w-44 rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              >
-                <option value="">First configured</option>
-                {agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-                {settings.agent.defaultAgent && !agents.some(a => a.id === settings.agent.defaultAgent) && (
-                  <option value={settings.agent.defaultAgent}>{settings.agent.defaultAgent} (not configured)</option>
-                )}
-              </select>
-            </Row>
-            <Row label="Shell output lines" hint={`Lines kept from a ! command (max ${SHELL_LINES_MAX}).`} htmlFor="settings-lines">
-              <NumberField
-                id="settings-lines"
-                value={settings.agent.shellMaxLines}
-                max={SHELL_LINES_MAX}
-                envValue={env.shellMaxLines}
-                onCommit={v => void update({ agent: { shellMaxLines: v } })}
-              />
-            </Row>
-            <Row label="Shell timeout" hint="Seconds before a ! command is stopped." htmlFor="settings-timeout">
-              <NumberField
-                id="settings-timeout"
-                value={settings.agent.shellTimeout}
-                max={SHELL_TIMEOUT_MAX}
-                envValue={env.shellTimeout}
-                onCommit={v => void update({ agent: { shellTimeout: v } })}
-              />
-            </Row>
-          </Section>
-
-          <Section title="Viewer">
-            <Row label="Default diff view" hint="For newly opened tabs.">
-              <Segmented
-                label="Default diff view"
-                value={settings.viewer.defaultDiffView}
-                options={[{ value: "split", label: "Split" }, { value: "unified", label: "Unified" }]}
-                onChange={v => void update({ viewer: { defaultDiffView: v } })}
-              />
-            </Row>
-            <Row label="Render Markdown" hint="Markdown files open rendered." htmlFor="settings-md">
-              <Switch id="settings-md" checked={settings.viewer.renderMarkdown} onChange={v => void update({ viewer: { renderMarkdown: v } })} />
-            </Row>
-          </Section>
-
-          <Section title="Git">
-            <Row label="Confirm before push" htmlFor="settings-push">
-              <Switch id="settings-push" checked={settings.git.confirmPush} onChange={v => void update({ git: { confirmPush: v } })} />
-            </Row>
-          </Section>
-
-          <Section title="Notifications">
-            <NotificationToggle />
-            {([["done", "Task finished"], ["waiting", "Waiting for you"], ["error", "Errors"], ["sound", "Sound"]] as const).map(([key, label]) => (
-              <Row key={key} label={label} htmlFor={`settings-notify-${key}`}>
-                <Switch id={`settings-notify-${key}`} checked={settings.notifications[key]} onChange={v => void update({ notifications: { [key]: v } })} />
-              </Row>
+        <Tabs defaultValue="general" orientation="vertical" className="flex min-h-0 flex-1 flex-col sm:flex-row">
+          <TabsList aria-label="Settings sections" className="h-auto shrink-0 justify-start overflow-x-auto rounded-none border-b border-border bg-transparent p-2 sm:w-44 sm:flex-col sm:items-stretch sm:border-b-0 sm:border-r">
+            {TABS.map(([value, label]) => (
+              <TabsTrigger key={value} value={value} className="shrink-0 focus-visible:ring-1 focus-visible:ring-ring data-[state=active]:bg-accent data-[state=active]:shadow-none sm:justify-start">{label}</TabsTrigger>
             ))}
-          </Section>
+          </TabsList>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <TabsContent value="general" className="mt-0">
+            <Section title="Viewer">
+              <Row label="Default diff view" hint="For newly opened tabs.">
+                <Segmented
+                  label="Default diff view"
+                  value={settings.viewer.defaultDiffView}
+                  options={[{ value: "split", label: "Split" }, { value: "unified", label: "Unified" }]}
+                  onChange={v => void update({ viewer: { defaultDiffView: v } })}
+                />
+              </Row>
+              <Row label="Render Markdown" hint="Markdown files open rendered." htmlFor="settings-md">
+                <Switch id="settings-md" checked={settings.viewer.renderMarkdown} onChange={v => void update({ viewer: { renderMarkdown: v } })} />
+              </Row>
+            </Section>
 
-          <Section title="Files">
-            <IgnoreEditor value={settings.files.ignore} defaults={ignoreDefaults} onSave={v => void update({ files: { ignore: v } })} />
-          </Section>
+            <Section title="Git">
+              <Row label="Confirm before push" htmlFor="settings-push">
+                <Switch id="settings-push" checked={settings.git.confirmPush} onChange={v => void update({ git: { confirmPush: v } })} />
+              </Row>
+            </Section>
 
-          <AppearanceSettings settings={settings} update={update} />
-        </div>
+            <Section title="Files">
+              <IgnoreEditor value={settings.files.ignore} defaults={ignoreDefaults} onSave={v => void update({ files: { ignore: v } })} />
+            </Section>
+            </TabsContent>
+            <TabsContent value="appearance" className="mt-0">
+            <AppearanceSettings settings={settings} update={update} />
+            </TabsContent>
+            <TabsContent value="agent" className="mt-0">
+            <Section title="Agent">
+              <Row label="Auto mode for new sessions" hint="Sessions start without permission prompts. Questions are still asked." htmlFor="settings-auto">
+                <Switch id="settings-auto" checked={settings.agent.autoApproveDefault} onChange={v => void setAutoApprove(v)} />
+              </Row>
+              <Row label="Default agent" hint="Used when this browser has no last-used agent." htmlFor="settings-agent">
+                <select
+                  id="settings-agent"
+                  value={settings.agent.defaultAgent}
+                  onChange={e => void update({ agent: { defaultAgent: e.target.value } })}
+                  className="h-8 max-w-44 rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                >
+                  <option value="">First configured</option>
+                  {agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                  {settings.agent.defaultAgent && !agents.some(a => a.id === settings.agent.defaultAgent) && (
+                    <option value={settings.agent.defaultAgent}>{settings.agent.defaultAgent} (not configured)</option>
+                  )}
+                </select>
+              </Row>
+              <Row label="Shell output lines" hint={`Lines kept from a ! command (max ${SHELL_LINES_MAX}).`} htmlFor="settings-lines">
+                <NumberField
+                  id="settings-lines"
+                  value={settings.agent.shellMaxLines}
+                  max={SHELL_LINES_MAX}
+                  envValue={env.shellMaxLines}
+                  onCommit={v => void update({ agent: { shellMaxLines: v } })}
+                />
+              </Row>
+              <Row label="Shell timeout" hint="Seconds before a ! command is stopped." htmlFor="settings-timeout">
+                <NumberField
+                  id="settings-timeout"
+                  value={settings.agent.shellTimeout}
+                  max={SHELL_TIMEOUT_MAX}
+                  envValue={env.shellTimeout}
+                  onCommit={v => void update({ agent: { shellTimeout: v } })}
+                />
+              </Row>
+            </Section>
+            </TabsContent>
+            <TabsContent value="notifications" className="mt-0">
+            <Section title="Notifications">
+              <NotificationToggle />
+              {([["done", "Task finished"], ["waiting", "Waiting for you"], ["error", "Errors"], ["sound", "Sound"]] as const).map(([key, label]) => (
+                <Row key={key} label={label} htmlFor={`settings-notify-${key}`}>
+                  <Switch id={`settings-notify-${key}`} checked={settings.notifications[key]} onChange={v => void update({ notifications: { [key]: v } })} />
+                </Row>
+              ))}
+            </Section>
+            </TabsContent>
+          </div>
+        </Tabs>
       </DialogContent>
     </Dialog>
   )
