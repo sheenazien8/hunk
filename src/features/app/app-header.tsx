@@ -101,7 +101,7 @@ export function AppHeader(props: {
               <Search size={16} />
             </Button>
           </IconTip>
-          <IconTip tip="Command palette (Ctrl+Shift+P)">
+          <IconTip tip="Command palette (Ctrl+Shift+P or F1)">
             <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Command palette" onClick={props.onCommands}>
               <SquareTerminal size={16} />
             </Button>

@@ -24,7 +24,7 @@ interface Shortcuts {
 // Global shortcuts:
 //   Esc               close the find bar
 //   Ctrl/Cmd+P        Quick Open (go to file), even from text fields
-//   Ctrl/Cmd+Shift+P  command palette
+//   Ctrl/Cmd+Shift+P, F1   command palette
 //   Ctrl/Cmd+Shift+F  search in files, even from text fields
 //   Ctrl/Cmd+F        find in file (not while editing)
 //   Ctrl/Cmd+B        toggle the sidebar (VS Code muscle memory)
@@ -51,6 +51,11 @@ export function useKeyboardShortcuts(shortcuts: Shortcuts) {
           e.preventDefault()
           closeFind()
         }
+        return
+      }
+      if (e.key === "F1") {
+        e.preventDefault()
+        openCommands()
         return
       }
       if (!(e.ctrlKey || e.metaKey)) return
