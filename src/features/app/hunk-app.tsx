@@ -7,6 +7,7 @@ import { AgentFrame, useAgentPanel } from "@/features/agent/agent-frame"
 import { TerminalFrames } from "@/features/terminal/terminal-frames"
 import { AgentPanel } from "@/features/agent/agent-panel"
 import { useAgent } from "@/features/agent/use-agent"
+import { useAlerts } from "@/features/notifications/use-alerts"
 import { DeleteBranchDialog } from "@/features/branches/branch-dialogs"
 import { BranchPicker } from "@/features/branches/branch-picker"
 import { localNameOf, useBranches } from "@/features/branches/use-branches"
@@ -668,6 +669,16 @@ export function HunkApp() {
     void status.loadStatus(next)
     return true
   }
+
+  useAlerts(
+    projectDir,
+    settings.settings.notifications,
+    async alert => {
+      agent.show(alert.repo, alert.agentId, alert.sessionId)
+      if (await switchRepo(alert.repo, alert.project)) agentPanel.show()
+    },
+    (ok, message) => setActionResult({ ok, message }),
+  )
 
   const createWorktree = async (w: NewWorktree) => {
     if (!(await runAction("addWorktree", { ...w }))) return false

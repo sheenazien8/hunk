@@ -17,8 +17,9 @@ import {
   type EnumOption,
 } from "@agentclientprotocol/sdk"
 import { autoApproveOption } from "@/lib/acp/permissions"
+import { emitAlert } from "./alerts"
 import { tailBytes, type TerminalBuffer, type TerminalPatch } from "@/lib/acp/terminal"
-import type { AcpEvent, ElicitationAnswer, SeqEvent, SessionConfig, SessionState, ShellResult, SubagentInfo, TerminalSnapshot } from "@/lib/acp/types"
+import type { AcpEvent, AlertKind, ElicitationAnswer, SeqEvent, SessionConfig, SessionState, ShellResult, SubagentInfo, TerminalSnapshot } from "@/lib/acp/types"
 
 // Older events are dropped past this; a client that reconnects from before
 // the oldest one gets a reset + full replay of what's left.
@@ -103,6 +104,12 @@ export class AgentSession {
     this.updatedAt = new Date()
     for (const sub of this.subscribers) sub.send(entry)
     this.mirror?.(bounded.event)
+    if (event.type === "error" && this.busy) this.alert("error")
+    if (event.type === "turn_end" && !this.parentId && event.stopReason !== "cancelled" && event.stopReason !== "error") this.alert("done")
+  }
+
+  private alert(kind: AlertKind) {
+    emitAlert({ kind, sessionId: this.parentId ?? this.id, agentId: this.agentId, repo: this.repo, title: this.title })
   }
 
   mirror: ((event: AcpEvent) => void) | null = null
@@ -185,6 +192,7 @@ export class AgentSession {
       this.push({ type: "permission_resolved", requestId, optionId: auto.optionId, auto: true })
       return Promise.resolve({ outcome: { outcome: "selected", optionId: auto.optionId } })
     }
+    this.alert("waiting")
     return new Promise(resolve => this.pending.set(requestId, { options, resolve }))
   }
 
@@ -202,6 +210,7 @@ export class AgentSession {
       message: params.message,
       requestedSchema,
     })
+    this.alert("waiting")
     return new Promise(resolve => this.pendingElicitations.set(elicitId, { requestedSchema, resolve }))
   }
 

@@ -15,6 +15,7 @@ describe("parseSettings", () => {
       viewer: { defaultDiffView: "unified", renderMarkdown: true },
       git: { confirmPush: true },
       files: { ignore: ["node_modules", "*.log"] },
+      notifications: { done: false, waiting: true, error: false, sound: false },
       theme: "dark",
     }
     expect(parseSettings(settings)).toEqual(settings)
@@ -38,7 +39,7 @@ describe("parseSettings", () => {
 
   it("drops unknown keys", () => {
     const parsed = parseSettings({ extra: 1, agent: { command: ["rm"] }, projects: {} }) as unknown as Record<string, unknown>
-    expect(Object.keys(parsed).sort()).toEqual(["agent", "files", "git", "theme", "viewer"])
+    expect(Object.keys(parsed).sort()).toEqual(["agent", "files", "git", "notifications", "theme", "viewer"])
     expect(parsed.agent).toEqual(DEFAULT_SETTINGS.agent)
   })
 

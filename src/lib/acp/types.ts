@@ -129,6 +129,18 @@ export interface SubagentInfo {
   canCancel: boolean
 }
 
+export type AlertKind = "done" | "waiting" | "error"
+
+export interface AcpAlert {
+  kind: AlertKind
+  sessionId: string
+  agentId: string
+  repo: string
+  project: string
+  projectName: string
+  title: string
+}
+
 export interface AgentSessionSummary {
   sessionId: string
   agentId: string

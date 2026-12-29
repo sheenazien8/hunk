@@ -237,6 +237,13 @@ export function useAgent(repo: string, enabled: boolean, onFilesChanged: () => v
     }
   }, [act])
 
+  const show = useCallback((targetRepo: string, targetAgent: string, id: string) => {
+    writeStorage(AGENT_KEY, targetAgent)
+    writeStorage(sessionKey(targetRepo), id)
+    setAgentId(targetAgent)
+    if (targetRepo === repo) select(id)
+  }, [repo, select])
+
   const closeSession = useCallback(async () => {
     if (await act({ action: "close" })) select(null)
   }, [act, select])
@@ -268,6 +275,7 @@ export function useAgent(repo: string, enabled: boolean, onFilesChanged: () => v
     setConfig: (configId: string, value: string | boolean) => changeSetting(configId, { action: "setConfig", configId, value }),
     setMode: (modeId: string) => changeSetting("mode", { action: "setMode", modeId }),
     closeSession,
+    show,
   }
 }
 

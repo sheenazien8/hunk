@@ -149,6 +149,10 @@ export const api = {
       return (await request<AgentsResponse>("/api/acp/agents")).agents
     },
 
+    alertsUrl() {
+      return "/api/acp/alerts"
+    },
+
     async liveSessions(repo: string, agent: string) {
       return (await request<SessionsResponse>(`/api/acp/sessions?${query({ repo, agent, scope: "live" })}`)).sessions
     },

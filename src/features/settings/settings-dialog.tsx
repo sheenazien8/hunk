@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button"
 import type { ConfirmRequest } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { NotificationToggle } from "@/features/notifications/notification-settings"
 import { api } from "@/lib/api-client"
 import type { AgentInfo } from "@/lib/acp/types"
 import { clampInt, SHELL_LINES_MAX, SHELL_TIMEOUT_MAX } from "@/lib/settings/types"
@@ -246,6 +247,15 @@ export function SettingsDialog({ open, onOpenChange, state, confirm }: {
             <Row label="Confirm before push" htmlFor="settings-push">
               <Switch id="settings-push" checked={settings.git.confirmPush} onChange={v => void update({ git: { confirmPush: v } })} />
             </Row>
+          </Section>
+
+          <Section title="Notifications">
+            <NotificationToggle />
+            {([["done", "Task finished"], ["waiting", "Waiting for you"], ["error", "Errors"], ["sound", "Sound"]] as const).map(([key, label]) => (
+              <Row key={key} label={label} htmlFor={`settings-notify-${key}`}>
+                <Switch id={`settings-notify-${key}`} checked={settings.notifications[key]} onChange={v => void update({ notifications: { [key]: v } })} />
+              </Row>
+            ))}
           </Section>
 
           <Section title="Files">

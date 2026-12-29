@@ -26,6 +26,12 @@ export interface Settings {
   git: {
     confirmPush: boolean
   }
+  notifications: {
+    done: boolean
+    waiting: boolean
+    error: boolean
+    sound: boolean
+  }
   files: {
     // Global All Files ignore patterns; null (or empty) = ignore.config.json,
     // else the built-in list.
@@ -43,6 +49,7 @@ export const DEFAULT_SETTINGS: Settings = {
   agent: { autoApproveDefault: false, defaultAgent: "", shellMaxLines: SHELL_MAX_LINES, shellTimeout: 300 },
   viewer: { defaultDiffView: "split", renderMarkdown: false },
   git: { confirmPush: false },
+  notifications: { done: true, waiting: true, error: true, sound: true },
   files: { ignore: null },
   theme: "system",
 }
@@ -93,6 +100,7 @@ export function parseSettings(raw: unknown): Settings {
   const viewer = isObject(root.viewer) ? root.viewer : {}
   const git = isObject(root.git) ? root.git : {}
   const files = isObject(root.files) ? root.files : {}
+  const notifications = isObject(root.notifications) ? root.notifications : {}
   return {
     agent: {
       autoApproveDefault: bool(agent.autoApproveDefault, d.agent.autoApproveDefault),
@@ -106,6 +114,12 @@ export function parseSettings(raw: unknown): Settings {
     },
     git: {
       confirmPush: bool(git.confirmPush, d.git.confirmPush),
+    },
+    notifications: {
+      done: bool(notifications.done, d.notifications.done),
+      waiting: bool(notifications.waiting, d.notifications.waiting),
+      error: bool(notifications.error, d.notifications.error),
+      sound: bool(notifications.sound, d.notifications.sound),
     },
     files: {
       ignore: ignoreList(files.ignore),

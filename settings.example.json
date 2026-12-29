@@ -12,6 +12,12 @@
   "git": {
     "confirmPush": false
   },
+  "notifications": {
+    "done": true,
+    "waiting": true,
+    "error": true,
+    "sound": true
+  },
   "files": {
     "ignore": null
   },
