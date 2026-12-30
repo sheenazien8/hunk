@@ -12,6 +12,7 @@ const base: CommandContext = {
   upstream: true,
   hasTrackedChanges: true,
   sessions: { list: [], loading: false, load: noop, open: noop, create: noop },
+  agents: { list: [], current: "", load: noop, pick: noop },
   projects: [],
   switchProject: noop,
   worktrees: [],
@@ -35,6 +36,7 @@ const base: CommandContext = {
   settings: DEFAULT_SETTINGS,
   updateSettings: noop,
   openSettings: noop,
+  openHelp: noop,
 }
 
 const ids = (patch: Partial<CommandContext> = {}) => buildCommands({ ...base, ...patch }).map(c => c.id)
@@ -57,6 +59,12 @@ describe("buildCommands", () => {
   it("hides git actions while busy and repo commands without a repo", () => {
     expect(ids({ busy: true })).not.toContain("git.push")
     expect(ids({ repoPath: "" })).not.toContain("git.fetch")
+  })
+
+  it("offers agent switching unless only one is configured", () => {
+    const agents = (n: number) => ({ ...base.agents, list: [{ id: "a", name: "A" }, { id: "b", name: "B" }].slice(0, n) })
+    expect(ids({ agents: agents(2) })).toContain("sessions.agent")
+    expect(ids({ agents: agents(1) })).not.toContain("sessions.agent")
   })
 })
 

@@ -1,4 +1,5 @@
 import { SHELL_MAX_LINES } from "@/lib/acp/tail-lines"
+import { ACTION_IDS, type KeyboardSettings } from "@/lib/keyboard/keymap"
 import { type Appearance, DEFAULT_APPEARANCE, parseAppearance } from "./appearance"
 
 // Only things that are safe to change from the browser live here. What runs
@@ -45,6 +46,7 @@ export interface Settings {
   }
   theme: ThemeSetting
   appearance: Appearance
+  keyboard: KeyboardSettings
 }
 
 export const SHELL_LINES_MAX = 5_000
@@ -60,6 +62,7 @@ export const DEFAULT_SETTINGS: Settings = {
   files: { ignore: null },
   theme: "system",
   appearance: DEFAULT_APPEARANCE,
+  keyboard: { enabled: false, vim: true, bindings: {} },
 }
 
 // GET/PATCH /api/settings
@@ -101,6 +104,16 @@ function ignoreList(v: unknown): string[] | null {
   return list.length > 0 ? [...new Set(list)].slice(0, IGNORE_MAX) : null
 }
 
+function keyBindings(v: unknown): Record<string, string[]> {
+  if (!isObject(v)) return {}
+  return Object.fromEntries(ACTION_IDS.flatMap(id => {
+    const keys = v[id]
+    if (!Array.isArray(keys)) return []
+    const valid = keys.filter((k): k is string => typeof k === "string" && k !== "" && k.length <= 40)
+    return [[id, [...new Set(valid)].slice(0, 6)]]
+  }))
+}
+
 export function parseSettings(raw: unknown): Settings {
   const d = DEFAULT_SETTINGS
   const root = isObject(raw) ? raw : {}
@@ -109,6 +122,7 @@ export function parseSettings(raw: unknown): Settings {
   const git = isObject(root.git) ? root.git : {}
   const files = isObject(root.files) ? root.files : {}
   const notifications = isObject(root.notifications) ? root.notifications : {}
+  const keyboard = isObject(root.keyboard) ? root.keyboard : {}
   return {
     agent: {
       autoApproveDefault: bool(agent.autoApproveDefault, d.agent.autoApproveDefault),
@@ -138,6 +152,11 @@ export function parseSettings(raw: unknown): Settings {
     },
     theme: oneOf(root.theme, ["light", "dark", "system"] as const, d.theme),
     appearance: parseAppearance(root.appearance),
+    keyboard: {
+      enabled: bool(keyboard.enabled, d.keyboard.enabled),
+      vim: bool(keyboard.vim, d.keyboard.vim),
+      bindings: keyBindings(keyboard.bindings),
+    },
   }
 }
 

@@ -14,6 +14,7 @@ Built with [Next.js](https://nextjs.org) 16 (App Router), React 19, TypeScript, 
 - **Branches, stash and sync**: create, switch and delete branches; stash, apply, pop and drop; fetch, pull (fast-forward or rebase) and push, with force push only as `--force-with-lease`.
 - **Merge conflicts**: a current/incoming view with one-click resolutions and "Mark resolved".
 - **Quick Open**: Ctrl/Cmd+P fuzzy file finder (`path:42` jumps to a line).
+- **Keyboard navigation** (off by default, **Settings → Keyboard**): `Alt+H` / `Alt+L` move between sidebar, preview and agent; `j` `k` `h` `l`, `gg`, `G`, `Ctrl+D` / `Ctrl+U` move and scroll; each pane has its own action keys, all remappable. `?` lists the shortcuts.
 - **Agent chat**: run Claude (`claude-agent-acp`) or [pi](https://pi.dev) (`pi-acp`) in the active repo over the Agent Client Protocol. It supports `@file` mentions, model, mode and thinking controls, permission prompts with an optional auto mode, resumable sessions, and `!command` / `!!command` shell runs.
 - **Notifications**: desktop alerts when an agent finishes, waits for you or fails. Enable them per browser in Settings (needs HTTPS with a trusted certificate).
 - **Plugins**: separate apps that open as tabs and can give the agent extra tools over MCP. See [Plugins](#plugins).

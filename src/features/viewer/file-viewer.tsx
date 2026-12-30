@@ -161,6 +161,7 @@ export function FileViewer({ entry, repoPath, fullPath, conflicted, onEditChange
   return (
     <div
       ref={scrollRef}
+      data-scroll
       className="diff-scroll h-full overflow-auto"
       onScroll={() => {
         const el = scrollRef.current

@@ -48,7 +48,7 @@ import { StashMenu } from "@/features/stash/stash-menu"
 import { useStash } from "@/features/stash/use-stash"
 import { ForcePushDialog } from "@/features/sync/sync-dialogs"
 import { SyncMenu } from "@/features/sync/sync-menu"
-import { SettingsDialog } from "@/features/settings/settings-dialog"
+import { AUTO_MODE_WARNING, SettingsDialog } from "@/features/settings/settings-dialog"
 import { useSettings } from "@/features/settings/use-settings"
 import { applyAppearance, applyTheme, useTheme } from "@/features/theme/theme"
 import { ViewerPanel, type ViewerHandlers } from "@/features/viewer/viewer-panel"
@@ -64,7 +64,8 @@ import type { PluginMessage } from "@/lib/plugins/types"
 import type { SettingsPatch } from "@/lib/settings/types"
 import { ActionToast } from "./action-toast"
 import { AppHeader } from "./app-header"
-import { useKeyboardShortcuts } from "./use-keyboard-shortcuts"
+import { KeyboardHelp } from "./keyboard-help"
+import { useKeyboardNavigation } from "./use-keyboard-navigation"
 
 // Actions that move HEAD (and usually change files with it).
 const COMMIT_ACTIONS: ActionName[] = ["pull", "amend", "undoCommit", "revert", "cherryPick", "continueOperation", "abortOperation"]
@@ -94,6 +95,7 @@ export function HunkApp({ appName }: { appName: string }) {
   const projectsErrorRef = useRef<(message: string) => void>(() => {})
   const projectState = useProjects(message => projectsErrorRef.current(message))
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
   const { defaultDiffView, renderMarkdown, diffMode, ignoreWhitespace, wordDiff, syntaxHighlight } = settings.settings.viewer
   const entryDefaults = useMemo(
     () => ({ viewMode: defaultDiffView, renderMarkdown, diffMode, ignoreWhitespace, wordDiff, syntaxHighlight }),
@@ -383,16 +385,16 @@ export function HunkApp({ appName }: { appName: string }) {
   // --- Terminal --------------------------------------------------------------
 
   // The tab Ctrl+` goes back to from a terminal.
-  const terminalReturnRef = useRef<string | null>(null)
+  const [terminalReturn, setTerminalReturn] = useState<string | null>(null)
   const newTerminal = () => {
     if (!repoPath) return
-    if (!active?.terminal) terminalReturnRef.current = buffer.activeId
+    if (!active?.terminal) setTerminalReturn(buffer.activeId)
     buffer.open(nextTerminalKey(buffer.entries))
   }
   const toggleTerminal = () => {
     if (active?.terminal) {
       const others = buffer.entries.filter(e => !e.terminal)
-      const back = others.find(e => e.id === terminalReturnRef.current) ?? others.at(-1)
+      const back = others.find(e => e.id === terminalReturn) ?? others.at(-1)
       if (back) buffer.activate(back.id)
       return
     }
@@ -401,7 +403,7 @@ export function HunkApp({ appName }: { appName: string }) {
       newTerminal()
       return
     }
-    terminalReturnRef.current = buffer.activeId
+    setTerminalReturn(buffer.activeId)
     buffer.activate(last.id)
   }
 
@@ -780,25 +782,6 @@ export function HunkApp({ appName }: { appName: string }) {
     void status.loadStatus(selection.repo)
   }, [projectState.loaded, projectState.projects, settings.ready, projectDir, repoPath, buffer, status])
 
-  useKeyboardShortcuts({
-    active,
-    entries: buffer.entries,
-    activate: buffer.activate,
-    requestClose,
-    openFind,
-    closeFind: find.close,
-    toggleSidebar: sidebar.toggle,
-    toggleAgent: agentPanel.toggle,
-    toggleTerminal,
-    save: editing.saveFile,
-    paletteOpen: quickOpen.open || search.open,
-    openQuickOpen: quickOpen.show,
-    openCommands: quickOpen.showCommands,
-    openSearch: search.show,
-    newFile,
-    openSettings: () => setSettingsOpen(true),
-  })
-
   const viewerHandlers: ViewerHandlers = {
     save: editing.saveFile,
     toggleEdit: editing.toggleEditMode,
@@ -852,6 +835,43 @@ export function HunkApp({ appName }: { appName: string }) {
     },
   }
 
+  useKeyboardNavigation({
+    settings: settings.settings.keyboard,
+    paletteOpen: quickOpen.open || search.open,
+    openQuickOpen: quickOpen.show,
+    openCommands: quickOpen.showCommands,
+    openSearch: search.show,
+    openSettings: () => setSettingsOpen(true),
+    openHelp: () => setHelpOpen(open => !open),
+    newFile,
+    toggleSidebar: sidebar.toggle,
+    toggleTerminal,
+    agentPanel,
+    agent,
+    repoPath,
+    sidebarTab,
+    setSidebarTab,
+    revealSidebar,
+    files: status.files,
+    runAction,
+    requestDiscard,
+    active,
+    entries: buffer.entries,
+    activate: buffer.activate,
+    requestClose,
+    find,
+    openFind,
+    viewer: viewerHandlers,
+    canEdit: !!active && !active.commit && editing.canEdit(active.file),
+    conflicted,
+    notify: message => setActionResult({ ok: false, message }),
+    busy: !!busyAction,
+    toggleEdit: editing.toggleEditMode,
+    startCreate: fileManager.startCreate,
+    collapseAll: dirs.reset,
+    refresh: () => (sidebarTab === "history" ? history.reload() : status.loadStatus()),
+  })
+
   const renderSidebar = (onNavigate: () => void) => (
     <SidebarContent
       tab={sidebarTab}
@@ -896,7 +916,48 @@ export function HunkApp({ appName }: { appName: string }) {
     />
   )
 
-  const commands = !quickOpen.open ? [] : buildCommands({
+  const activeFile = active && isFileTab(active) && !active.commit ? active : null
+  const changed = activeFile && !activeFile.fromAll && !conflicted && !busyAction ? activeFile : null
+  const textFile = activeFile && !isImageFile(activeFile.file) && !isBinaryFile(activeFile.file) ? activeFile : null
+  const stageable = busyAction ? [] : status.files.filter(f => !f.staged && f.status !== "conflicted").map(f => f.path)
+  const staged = busyAction ? [] : status.files.filter(f => f.staged).map(f => f.path)
+  const session = agent.sessionId
+  const moreCommands: [id: string, label: string, run: (() => void) | false][] = [
+    ["view.sidebar", "View: Toggle Sidebar", sidebar.toggle],
+    ["view.agent", "View: Toggle Agent Panel", agentPanel.toggle],
+    ["view.search", "View: Search in Files", search.show],
+    ["view.terminal", "View: Jump to Terminal", !!repoPath && toggleTerminal],
+    ["view.newTerminal", "View: New Terminal", !!repoPath && newTerminal],
+    ["files.newFolder", "File: New Folder…", !!repoPath && (() => {
+      revealSidebar("all")
+      setTimeout(() => fileManager.startCreate("dir"), 100)
+    })],
+    ["files.collapseAll", "Files: Collapse All Folders", !!repoPath && dirs.reset],
+    ["files.refresh", "Files: Refresh", !!repoPath && (() => void status.loadStatus())],
+    ["git.stageAll", "Git: Stage All", stageable.length > 0 && (() => void runAction("add", { files: stageable }))],
+    ["git.unstageAll", "Git: Unstage All", staged.length > 0 && (() => void runAction("unstage", { files: staged }))],
+    ["git.discardAll", "Git: Discard All Changes…", stageable.length > 0 && (() => discardDialog.show({ action: "discardAll" }))],
+    ["file.stage", changed?.staged ? "File: Unstage Active" : "File: Stage Active", !!changed && (() => viewerHandlers.toggleStaged(changed))],
+    ["file.discard", "File: Discard Active Changes…", !!changed && (() => viewerHandlers.discard(changed))],
+    ["file.history", "File: History of Active", !!activeFile && (() => showHistory(activeFile.file))],
+    ["file.blame", "File: Toggle Blame", !!textFile && (() => viewerHandlers.toggleBlame(textFile))],
+    ["file.view", "File: Toggle Split / Unified", !!textFile && !textFile.fromAll && (() => viewerHandlers.setViewMode(textFile, textFile.viewMode === "split" ? "unified" : "split"))],
+    ["sessions.resume", "Sessions: Resume Current", !!session && agent.streamStatus === "closed" && (() => {
+      agentPanel.show()
+      agent.resume(session)
+    })],
+    ["sessions.stop", "Sessions: Stop Running Turn", agent.transcript.state.busy && (() => void agent.cancel())],
+    ["sessions.auto", agent.transcript.state.autoApprove ? "Sessions: Turn Off Auto Mode" : "Sessions: Turn On Auto Mode…", !!session && agent.transcript.state.connected && (async () => {
+      const on = !agent.transcript.state.autoApprove
+      if (on && !(await confirm.ask({ title: "Turn on auto mode?", description: AUTO_MODE_WARNING, confirmLabel: "Turn on", destructive: true }))) return
+      void agent.setAutoApprove(on)
+    })],
+    ["sessions.close", "Sessions: Close Current…", !!session && (async () => {
+      if (await confirm.ask({ title: "Close this session?", description: "The agent stops working on it.", confirmLabel: "Close session", destructive: true })) void agent.closeSession()
+    })],
+  ]
+
+  const commands = !quickOpen.open ? [] : [...buildCommands({
     repoPath,
     projectDir,
     busy: !!busyAction,
@@ -910,6 +971,15 @@ export function HunkApp({ appName }: { appName: string }) {
         agent.resume(id)
       },
       create: newAgentSession,
+    },
+    agents: {
+      list: agent.agents,
+      current: agent.agentId,
+      load: () => void agent.resolveAgent().catch(e => setActionResult({ ok: false, message: e instanceof Error ? e.message : "Couldn't list agents" })),
+      pick: id => {
+        agentPanel.show()
+        if (id !== agent.agentId) agent.selectAgent(id)
+      },
     },
     projects: projectState.projects,
     switchProject: dir => void switchRepo(dir, dir),
@@ -939,11 +1009,15 @@ export function HunkApp({ appName }: { appName: string }) {
     settings: settings.settings,
     updateSettings: patch => void updateSettings(patch),
     openSettings: () => setSettingsOpen(true),
-  })
+    openHelp: () => setHelpOpen(true),
+  })]
+  if (quickOpen.open) {
+    for (const [id, label, run] of moreCommands) if (run) commands.push({ id, label, run })
+  }
 
   return (
     <TooltipProvider delayDuration={0}>
-      <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+      <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground" data-keyboard={settings.settings.keyboard.enabled || undefined}>
         <AppHeader
           appName={settingsLoaded ? appearance.appName : appName}
           contextControls={
@@ -1022,7 +1096,7 @@ export function HunkApp({ appName }: { appName: string }) {
 
         <div className="flex min-h-0 flex-1">
           <SidebarFrame sidebar={sidebar} render={renderSidebar} />
-          <main className="flex min-w-0 flex-1 flex-col overflow-hidden p-2 sm:p-4">
+          <main className="flex min-w-0 flex-1 flex-col overflow-hidden p-2 outline-none sm:p-4" data-pane="viewer">
             <TabBar
               entries={buffer.entries}
               activeId={buffer.activeId}
@@ -1122,6 +1196,7 @@ export function HunkApp({ appName }: { appName: string }) {
           busy={busyAction === "delete"}
           onConfirm={confirmDelete}
         />
+        <KeyboardHelp open={helpOpen} onOpenChange={setHelpOpen} keyboard={settings.settings.keyboard} />
         <SettingsDialog
           open={settingsOpen}
           onOpenChange={setSettingsOpen}

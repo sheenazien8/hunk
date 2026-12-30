@@ -19,6 +19,7 @@ describe("parseSettings", () => {
       notifications: { done: false, waiting: true, error: false, sound: false },
       theme: "dark",
       appearance: { ...DEFAULT_SETTINGS.appearance, preset: "nord", codeTheme: "gruvbox", accent: "#ff0000", codeFontSize: 18, tabSize: 4, density: "compact", uiScale: 110 },
+      keyboard: { enabled: true, vim: false, bindings: { "move.down": ["n"], "agent.new": [] } },
     }
     expect(parseSettings(settings)).toEqual(settings)
   })
@@ -49,8 +50,13 @@ describe("parseSettings", () => {
 
   it("drops unknown keys", () => {
     const parsed = parseSettings({ extra: 1, agent: { command: ["rm"] }, projects: {} }) as unknown as Record<string, unknown>
-    expect(Object.keys(parsed).sort()).toEqual(["agent", "appearance", "files", "git", "notifications", "theme", "viewer"])
+    expect(Object.keys(parsed).sort()).toEqual(["agent", "appearance", "files", "git", "keyboard", "notifications", "theme", "viewer"])
     expect(parsed.agent).toEqual(DEFAULT_SETTINGS.agent)
+  })
+
+  it("keeps only known actions and string keys in key bindings", () => {
+    const { keyboard } = parseSettings({ keyboard: { bindings: { "move.up": ["k", 3, "", "k"], "rm.rf": ["x"], "move.down": "j" } } })
+    expect(keyboard.bindings).toEqual({ "move.up": ["k"] })
   })
 
   it("cleans the ignore list; empty means the defaults", () => {

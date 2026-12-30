@@ -1,111 +1,106 @@
 import { useEffect, useRef } from "react"
-import { type BufferEntry, isFileTab } from "@/features/buffer/buffer"
+import {
+  type ActionId,
+  type Binding,
+  chordOf,
+  type KeyboardSettings,
+  keymap,
+  matchKeys,
+  type Pane,
+  type Scope,
+} from "@/lib/keyboard/keymap"
+import { focusPane, lastPane, rememberFocus } from "./pane-nav"
 
-interface Shortcuts {
-  active: BufferEntry | null
-  entries: BufferEntry[]
-  activate: (id: string) => void
-  requestClose: (entry: BufferEntry) => void
-  openFind: () => void
-  closeFind: () => void
-  toggleSidebar: () => void
-  toggleAgent: () => void
-  toggleTerminal: () => void
-  save: () => void
-  // Quick Open / Search in files: while one is open it handles its own keys.
-  paletteOpen: boolean
-  openQuickOpen: () => void
-  openCommands: () => void
-  openSearch: () => void
-  newFile: () => void
-  openSettings: () => void
+export type KeyHandlers = Partial<Record<ActionId, (pane: Pane | undefined) => boolean | void>>
+
+const SEQUENCE_MS = 1000
+const TYPING = "input, textarea, select, [contenteditable=true]"
+const PRESSABLE = "button, a, [role=button], [role=tab], [role=menuitem]"
+
+let bindings: Binding[] = []
+
+export function claimsTerminalKey(e: KeyboardEvent) {
+  const chord = chordOf(e)
+  return bindings.some(b => b.terminal && b.keys.includes(chord))
 }
 
-// Global shortcuts:
-//   Esc               close the find bar
-//   Ctrl/Cmd+P        Quick Open (go to file), even from text fields
-//   Ctrl/Cmd+Shift+P, F1   command palette
-//   Ctrl/Cmd+Shift+F  search in files, even from text fields
-//   Ctrl/Cmd+F        find in file (not while editing)
-//   Ctrl/Cmd+B        toggle the sidebar (VS Code muscle memory)
-//   Ctrl/Cmd+I        toggle the agent panel
-//   Ctrl+`            jump to the terminal tab (opening one) and back
-//   Ctrl/Cmd+Alt+N    new file (in the sidebar's target folder)
-//   Ctrl/Cmd+,        settings
-//   Ctrl/Cmd+S        save while editing (or resolving conflicts)
-//   Ctrl/Cmd+W        close the active tab
-//   Ctrl/Cmd+(Shift+)Tab, Ctrl/Cmd+PageUp/PageDown   cycle tabs
-export function useKeyboardShortcuts(shortcuts: Shortcuts) {
-  // The listener is bound once and always reads the latest handlers.
-  const ref = useRef(shortcuts)
+export function useKeyboardShortcuts({ settings, handlers, paletteOpen }: {
+  settings: KeyboardSettings
+  handlers: KeyHandlers
+  paletteOpen: boolean
+}) {
+  const ref = useRef({ settings, handlers, paletteOpen })
   useEffect(() => {
-    ref.current = shortcuts
+    ref.current = { settings, handlers, paletteOpen }
   })
 
   useEffect(() => {
+    bindings = keymap(settings)
+  }, [settings])
+
+  useEffect(() => {
+    let pending: { sequence: string; at: number } | null = null
+
     const onKey = (e: KeyboardEvent) => {
-      const { active, entries, activate, requestClose, openFind, closeFind, toggleSidebar, toggleAgent, toggleTerminal, save, paletteOpen, openQuickOpen, openCommands, openSearch, newFile, openSettings } = ref.current
-      if (paletteOpen) return
-      if (e.key === "Escape") {
-        if (active?.findOpen) {
-          e.preventDefault()
-          closeFind()
-        }
+      const { settings, handlers, paletteOpen } = ref.current
+      if (paletteOpen || e.defaultPrevented || e.isComposing) return
+      const chord = chordOf(e)
+      if (!chord) return
+
+      const target = e.target instanceof HTMLElement ? e.target : document.body
+      const paneEl = target.closest<HTMLElement>("[data-pane]")
+      const pane = (paneEl?.dataset.pane as Pane | undefined) ?? (target === document.body ? lastPane() : undefined)
+      const typing = target.matches(TYPING)
+      const overlay = !!target.closest("[role=listbox], [role=menu]") || (!paneEl && !!target.closest("[role=dialog]"))
+      const pressing = /^(Shift\+)?(Enter|Space)$/.test(chord) && !!target.closest(PRESSABLE)
+
+      const map = overlay ? bindings.filter(b => b.always) : bindings
+      let scopes: Scope[] = pane && !overlay && !pressing ? [pane, "pane", "global"] : ["global"]
+      if (typing) scopes = /^(Mod|Alt)\+|^F\d|^Escape$/.test(chord) ? ["global"] : []
+
+      let sequence = pending && Date.now() - pending.at < SEQUENCE_MS ? `${pending.sequence} ${chord}` : chord
+      let match = matchKeys(map, sequence, scopes)
+      if (match.ids.length === 0 && !match.pending && sequence !== chord) {
+        sequence = chord
+        match = matchKeys(map, sequence, scopes)
+      }
+      pending = null
+      if (match.ids.length === 0 && match.pending) {
+        pending = { sequence, at: Date.now() }
+        e.preventDefault()
         return
       }
-      if (e.key === "F1") {
-        e.preventDefault()
-        openCommands()
-        return
-      }
-      if (!(e.ctrlKey || e.metaKey)) return
-      const key = e.key.toLowerCase()
-      if (key === "p" && !e.altKey) {
-        // Also stops the browser's print dialog.
-        e.preventDefault()
-        if (e.shiftKey) openCommands()
-        else openQuickOpen()
-      } else if (key === "f" && e.shiftKey && !e.altKey) {
-        e.preventDefault()
-        openSearch()
-      } else if (key === "f" && active && !active.editMode && isFileTab(active)) {
-        e.preventDefault()
-        openFind()
-      } else if (key === "," && !e.shiftKey && !e.altKey) {
-        e.preventDefault()
-        openSettings()
-      } else if (e.code === "KeyN" && e.altKey && !e.shiftKey) {
-        // e.code: on macOS Option+N types a dead key instead of "n".
-        e.preventDefault()
-        newFile()
-      } else if (key === "b") {
-        e.preventDefault()
-        toggleSidebar()
-      } else if (key === "i" && !e.shiftKey && !e.altKey) {
-        e.preventDefault()
-        toggleAgent()
-      } else if (e.code === "Backquote") {
-        e.preventDefault()
-        toggleTerminal()
-      } else if (key === "s") {
-        // Also saves conflict resolutions (dirty without edit mode).
-        if (active?.editMode || active?.dirty) {
+      for (const id of match.ids) {
+        const handler = handlers[id]
+        if (handler && handler(pane) !== false) {
           e.preventDefault()
-          save()
+          return
         }
-      } else if (key === "w" && active) {
+      }
+      if (settings.enabled && typing && !overlay && chord === "Escape" && pane) {
         e.preventDefault()
-        requestClose(active)
-      } else if (key === "tab" || e.key === "PageDown" || e.key === "PageUp") {
-        if (entries.length < 2) return
-        e.preventDefault()
-        const idx = entries.findIndex(b => b.id === active?.id)
-        const dir = key === "tab" ? (e.shiftKey ? -1 : 1) : e.key === "PageDown" ? 1 : -1
-        const target = entries[(idx + dir + entries.length) % entries.length]
-        if (target) activate(target.id)
+        focusPane(pane)
       }
     }
+
+    const onFocus = (e: FocusEvent) => {
+      if (e.target instanceof HTMLElement) rememberFocus(e.target)
+    }
+
+    const onPointer = (e: PointerEvent) => {
+      const pane = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-pane]") : null
+      if (!pane) return
+      if (ref.current.settings.enabled) pane.tabIndex = -1
+      else pane.removeAttribute("tabindex")
+    }
+
     window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
+    window.addEventListener("focusin", onFocus)
+    window.addEventListener("pointerdown", onPointer, true)
+    return () => {
+      window.removeEventListener("keydown", onKey)
+      window.removeEventListener("focusin", onFocus)
+      window.removeEventListener("pointerdown", onPointer, true)
+    }
   }, [])
 }

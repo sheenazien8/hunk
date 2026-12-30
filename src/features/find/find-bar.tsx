@@ -33,13 +33,15 @@ export function FindBar({ query, caseSensitive, total, index, onQueryChange, onC
         value={query}
         onChange={e => onQueryChange(e.target.value)}
         onKeyDown={e => {
-          if (e.key === "Enter") {
-            e.preventDefault()
-            if (e.shiftKey) onPrev()
-            else onNext()
-          } else if (e.key === "Escape") {
-            e.preventDefault()
-            onClose()
+          if (e.key !== "Enter" && e.key !== "Escape") return
+          e.preventDefault()
+          const pane = e.currentTarget.closest("[data-keyboard]") ? e.currentTarget.closest<HTMLElement>("[data-pane]") : null
+          if (e.key === "Escape") onClose()
+          else if (e.shiftKey) onPrev()
+          else onNext()
+          if (pane) {
+            pane.tabIndex = -1
+            pane.focus()
           }
         }}
         placeholder="Find…"

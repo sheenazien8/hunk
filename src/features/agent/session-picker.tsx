@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { ChevronDown, Circle, History, Loader2, Search } from "lucide-react"
-import { usePopover } from "@/hooks/use-popover"
+import { moveOptionFocus, usePopover } from "@/hooks/use-popover"
 import type { AgentSessionSummary } from "@/lib/acp/types"
 import { timeAgo } from "@/lib/time-ago"
 import { cn } from "@/lib/utils"
@@ -91,6 +91,7 @@ export function SessionPicker({ repo, agentId, sessionId, title, disabled, onPic
       <button
         ref={triggerRef}
         type="button"
+        data-session-picker
         aria-haspopup="listbox"
         aria-expanded={open}
         disabled={disabled}
@@ -105,7 +106,7 @@ export function SessionPicker({ repo, agentId, sessionId, title, disabled, onPic
       </button>
 
       {open && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-1 flex max-h-[60vh] min-w-64 flex-col rounded-md border border-border bg-popover text-popover-foreground shadow-lg">
+        <div onKeyDown={moveOptionFocus} className="absolute left-0 right-0 top-full z-50 mt-1 flex max-h-[60vh] min-w-64 flex-col rounded-md border border-border bg-popover text-popover-foreground shadow-lg">
           <div className="relative border-b border-border p-1.5">
             <Search size={12} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input

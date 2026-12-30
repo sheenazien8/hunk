@@ -54,6 +54,7 @@ export function CommitBar({
           {stagedCount > 0 && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{stagedCount} staged</span>}
           <div className="relative min-w-0 flex-1">
             <input
+              data-commit-message
               value={message}
               onChange={e => setMessage(e.target.value)}
               onKeyDown={e => {

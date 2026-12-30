@@ -25,6 +25,7 @@ describe("selection", () => {
     s = toggleRow(s, "a/x.ts", order)
     expect(paths(s)).toEqual(["r.md"])
     expect(paths(toggleRow(emptySelection, "b", order))).toEqual(["b"])
+    expect(paths(toggleRow(clickRow(emptySelection, "a"), "b", order, false))).toEqual(["b"])
   })
 
   it("selects ranges from the anchor in both directions", () => {

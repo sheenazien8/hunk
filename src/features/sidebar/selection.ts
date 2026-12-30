@@ -30,9 +30,9 @@ export function clickRow(sel: Selection, path: string): Selection {
 
 // Ctrl/Cmd+click: toggle `path`. Starting a selection takes the anchor (the
 // row clicked before) along, like VS Code.
-export function toggleRow(sel: Selection, path: string, order: string[]): Selection {
+export function toggleRow(sel: Selection, path: string, order: string[], takeAnchor = true): Selection {
   const paths = new Set(sel.paths)
-  if (paths.size === 0 && sel.anchor && sel.anchor !== path && order.includes(sel.anchor)) paths.add(sel.anchor)
+  if (takeAnchor && paths.size === 0 && sel.anchor && sel.anchor !== path && order.includes(sel.anchor)) paths.add(sel.anchor)
   if (paths.has(path)) paths.delete(path)
   else paths.add(path)
   return { paths, anchor: path }

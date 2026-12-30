@@ -25,6 +25,7 @@ export interface CommandContext {
   upstream: boolean
   hasTrackedChanges: boolean
   sessions: { list: AgentSessionSummary[]; loading: boolean; load: () => void; open: (id: string) => void; create: () => void }
+  agents: { list: { id: string; name: string }[]; current: string; load: () => void; pick: (id: string) => void }
   projects: Project[]
   switchProject: (dir: string) => void
   worktrees: Worktree[]
@@ -48,6 +49,7 @@ export interface CommandContext {
   settings: Settings
   updateSettings: (patch: SettingsPatch) => void
   openSettings: () => void
+  openHelp: () => void
 }
 
 const onOff = (on: boolean) => (on ? "On" : "Off")
@@ -83,6 +85,17 @@ function repoCommands(c: CommandContext): Command[] {
       })),
     },
     { id: "sessions.new", label: "Sessions: New", run: c.sessions.create },
+    c.agents.list.length !== 1 && {
+      id: "sessions.agent",
+      label: "Sessions: Switch Agent…",
+      onEnter: c.agents.load,
+      children: c.agents.list.map(a => ({
+        id: `sessions.agent.${a.id}`,
+        label: a.name,
+        detail: a.id === c.agents.current ? "current" : undefined,
+        run: () => c.agents.pick(a.id),
+      })),
+    },
     {
       id: "worktree.switch",
       label: "Worktree: Switch…",
@@ -151,7 +164,7 @@ function fileCommands({ activeFile, toggleEdit, deleteFile }: CommandContext): C
 }
 
 export function buildCommands(c: CommandContext): Command[] {
-  const { agent, viewer, git, notifications, theme } = c.settings
+  const { agent, viewer, git, notifications, theme, keyboard } = c.settings
   const others = c.projects.filter(p => p.dir !== c.projectDir)
   return [
     ...(c.repoPath ? repoCommands(c) : []),
@@ -171,6 +184,7 @@ export function buildCommands(c: CommandContext): Command[] {
         }]
       : []),
     { id: "settings.open", label: "Settings: Open", run: c.openSettings },
+    { id: "help.keyboard", label: "Help: Keyboard Shortcuts", detail: "?", run: c.openHelp },
     choices("settings.theme", "Settings: Theme…", theme, ["light", "dark", "system"], value => c.updateSettings({ theme: value })),
     choices("settings.diffView", "Settings: Default Diff View…", viewer.defaultDiffView, ["split", "unified"], value => c.updateSettings({ viewer: { defaultDiffView: value } })),
     choices("settings.diffMode", "Settings: Default Diff Display…", viewer.diffMode, ["compact", "full", "gutter"], value => c.updateSettings({ viewer: { diffMode: value } })),
@@ -179,6 +193,8 @@ export function buildCommands(c: CommandContext): Command[] {
     toggle("settings.syntaxHighlight", "Settings: Diff Syntax Highlighting", viewer.syntaxHighlight, on => c.updateSettings({ viewer: { syntaxHighlight: on } })),
     toggle("settings.renderMarkdown", "Settings: Render Markdown", viewer.renderMarkdown, on => c.updateSettings({ viewer: { renderMarkdown: on } })),
     toggle("settings.confirmPush", "Settings: Confirm Push", git.confirmPush, on => c.updateSettings({ git: { confirmPush: on } })),
+    toggle("settings.keyboard", "Settings: Keyboard Navigation", keyboard.enabled, on => c.updateSettings({ keyboard: { enabled: on } })),
+    toggle("settings.vimKeys", "Settings: Vim Keys", keyboard.vim, on => c.updateSettings({ keyboard: { vim: on } })),
     toggle("settings.autoApprove", "Settings: Auto Approve by Default", agent.autoApproveDefault, on => c.updateSettings({ agent: { autoApproveDefault: on } })),
     {
       id: "settings.notifications",

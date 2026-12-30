@@ -10,6 +10,7 @@ import type { AgentInfo } from "@/lib/acp/types"
 import { clampInt, SHELL_LINES_MAX, SHELL_TIMEOUT_MAX } from "@/lib/settings/types"
 import { AppearanceSettings } from "./appearance-settings"
 import { Row, Section, Segmented, Switch } from "./controls"
+import { KeyboardSettings } from "./keyboard-settings"
 import type { SettingsState } from "./use-settings"
 
 // Same wording as the per-session toggle in the agent panel.
@@ -95,7 +96,7 @@ function IgnoreEditor({ value, defaults, onSave }: { value: string[] | null; def
   )
 }
 
-const TABS = [["general", "General"], ["git", "Git"], ["appearance", "Appearance"], ["agent", "Agent"], ["notifications", "Notifications"]] as const
+const TABS = [["general", "General"], ["git", "Git"], ["appearance", "Appearance"], ["agent", "Agent"], ["keyboard", "Keyboard"], ["notifications", "Notifications"]] as const
 
 export function SettingsDialog({ open, onOpenChange, state, confirm }: {
   open: boolean
@@ -223,6 +224,9 @@ export function SettingsDialog({ open, onOpenChange, state, confirm }: {
                 />
               </Row>
             </Section>
+            </TabsContent>
+            <TabsContent value="keyboard" className="mt-0">
+            <KeyboardSettings keyboard={settings.keyboard} update={update} />
             </TabsContent>
             <TabsContent value="notifications" className="mt-0">
             <Section title="Notifications">

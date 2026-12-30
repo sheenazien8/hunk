@@ -6,6 +6,7 @@ import { Terminal } from "@xterm/xterm"
 import { Loader2, RotateCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import "@xterm/xterm/css/xterm.css"
+import { claimsTerminalKey } from "@/features/app/use-keyboard-shortcuts"
 
 type State = { status: "connecting" } | { status: "ready" } | { status: "closed" } | { status: "error"; message: string }
 
@@ -86,6 +87,7 @@ export function TerminalView({ repo, visible, onExit }: { repo: string; visible:
     })
     const fitAddon = new FitAddon()
     term.loadAddon(fitAddon)
+    term.attachCustomKeyEventHandler(e => !claimsTerminalKey(e))
     void document.fonts
       .load(`${font.fontSize}px ${font.fontFamily}`)
       .then(() => term.open(host))

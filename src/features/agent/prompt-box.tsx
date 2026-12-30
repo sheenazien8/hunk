@@ -202,7 +202,9 @@ export function PromptBox({ agent, repo, files, changedFiles, activeFile }: {
   const canAttach = !disabled && agent.transcript.state.images && !attachments.busy
 
   useEffect(() => {
-    if (agent.sessionId) boxRef.current?.focus()
+    const pane = boxRef.current?.closest<HTMLElement>("[data-pane]")
+    if (pane?.dataset.keepFocus) delete pane.dataset.keepFocus
+    else if (agent.sessionId) boxRef.current?.focus()
   }, [agent.sessionId, boxRef])
 
   const input = useMemo(() => parsePromptInput(text), [text])
@@ -484,6 +486,7 @@ export function PromptBox({ agent, repo, files, changedFiles, activeFile }: {
           )}
           <textarea
             ref={boxRef}
+            data-prompt
             value={text}
             onChange={e => {
               setText(e.target.value)

@@ -227,7 +227,7 @@ export function SidebarContent({ tab, onTabChange, files, allFiles, loading, sea
     return {
       paths: selectionOf(mode).paths,
       click: path => updateSelection(mode, sel => clickRow(sel, path)),
-      toggle: path => updateSelection(mode, sel => toggleRow(sel, path, order())),
+      toggle: (path, takeAnchor) => updateSelection(mode, sel => toggleRow(sel, path, order(), takeAnchor)),
       range: path => updateSelection(mode, sel => selectRange(sel, path, order())),
       selectAll: () => updateSelection(mode, sel => selectAll(sel, order())),
       clear: () => updateSelection(mode, sel => ({ paths: new Set(), anchor: sel.anchor })),

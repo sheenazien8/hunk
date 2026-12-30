@@ -358,7 +358,7 @@ function PlanBlock({ item }: { item: Extract<ChatItem, { kind: "plan" }> }) {
 function PermissionBlock({ item, onAnswer }: { item: Extract<ChatItem, { kind: "permission" }>; onAnswer: (requestId: string, optionId: string | null) => void }) {
   const chosen = item.options.find(o => o.optionId === item.optionId)?.name ?? item.optionId
   return (
-    <div className={cn("rounded-md border p-2", item.status === "pending" ? "border-primary bg-primary/5" : "border-border bg-card")}>
+    <div data-pending={item.status === "pending" || undefined} className={cn("rounded-md border p-2", item.status === "pending" ? "border-primary bg-primary/5" : "border-border bg-card")}>
       <div className="flex items-start gap-2 text-xs">
         <ShieldQuestion size={14} className="mt-0.5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 break-words font-mono">{item.title}</span>
@@ -415,7 +415,7 @@ function QuestionBlock({ item, onAnswer }: { item: QuestionItem; onAnswer: (elic
   }, [item, draft])
 
   return (
-    <div className={cn("rounded-md border p-2", item.status === "pending" ? "border-primary bg-primary/5" : "border-border bg-card")}>
+    <div data-pending={item.status === "pending" || undefined} className={cn("rounded-md border p-2", item.status === "pending" ? "border-primary bg-primary/5" : "border-border bg-card")}>
       <div className="flex items-start gap-2 text-xs">
         <HelpCircle size={14} className="mt-0.5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 break-words font-medium">{item.message}</span>

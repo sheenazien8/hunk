@@ -688,3 +688,8 @@ html[data-theme]:not([data-theme="default"]) code.hljs {
 .xterm .xterm-viewport { scrollbar-width: thin; background-color: var(--background) !important; }
 .xterm-viewport::-webkit-scrollbar { width: 8px; height: 8px; }
 .xterm-viewport::-webkit-scrollbar-thumb { background-color: var(--border); border-radius: 4px; }
+
+[data-keyboard] [data-pane]:focus-within {
+  outline: 1px solid var(--ring);
+  outline-offset: -1px;
+}

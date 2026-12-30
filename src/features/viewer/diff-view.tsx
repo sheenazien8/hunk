@@ -113,6 +113,7 @@ export function DiffView({ raw, view, mode = "compact", wordDiff, syntaxFile, fu
               const rowProps = {
                 onClick: (e: MouseEvent) => click(lineNo, key, { x: e.clientX, y: e.clientY }),
                 onMouseEnter: () => setHover(lineNo ?? null),
+                "data-change": line.type === "add" || line.type === "remove" || undefined,
               }
               const check = <Check size={12} className="inline-block align-middle" />
               const prefix = line.type === "add" ? "+" : line.type === "remove" ? "-" : " "

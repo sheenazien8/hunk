@@ -105,6 +105,7 @@ export function HistoryList({ history, search, activeCommit, actions, onOpenComm
       {commits.map(c => (
         <div key={c.sha} className="group relative">
           <button
+            data-file-row
             type="button"
             onClick={() => onOpenCommit(c.sha, history.file ?? undefined)}
             onContextMenu={e => {

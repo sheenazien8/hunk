@@ -37,7 +37,7 @@ export interface TreeSelection {
   paths: ReadonlySet<string>
   // A plain click (resets the selection, moves the anchor).
   click: (path: string) => void
-  toggle: (path: string) => void
+  toggle: (path: string, takeAnchor?: boolean) => void
   range: (path: string) => void
   selectAll: () => void
   clear: () => void
@@ -182,7 +182,7 @@ function TreeLevel(props: FileTreeProps & { depth: number; parent: string }) {
               if (e.ctrlKey || e.metaKey || e.altKey) return false
               if (e.key === "F2") manage.startRename(node.path)
               else if (e.key === "Delete") props.onDelete(targets())
-              else if (e.key.toLowerCase() === "a") manage.startCreate(e.shiftKey ? "dir" : "file", folder)
+              else if (e.key.toLowerCase() === "a" && !e.currentTarget.closest("[data-keyboard]")) manage.startCreate(e.shiftKey ? "dir" : "file", folder)
               else return false
               return true
             }
@@ -220,12 +220,13 @@ function TreeLevel(props: FileTreeProps & { depth: number; parent: string }) {
             <div
               data-file-row
               data-path={node.path}
+              aria-expanded={isDir ? isExpanded : undefined}
               tabIndex={0}
               role="button"
               data-selected={isSelected || undefined}
               draggable={!!manage}
               onClick={e => {
-                if (selection && (e.ctrlKey || e.metaKey)) selection.toggle(node.path)
+                if (selection && (e.ctrlKey || e.metaKey)) selection.toggle(node.path, e.detail > 0)
                 else if (selection && e.shiftKey) selection.range(node.path)
                 else {
                   selection?.click(node.path)

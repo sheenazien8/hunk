@@ -7,7 +7,7 @@ import type { Sidebar } from "./use-sidebar"
 
 function SidebarBody({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-0 flex-1" data-sidebar-body>
+    <div className="min-h-0 flex-1 outline-none" data-sidebar-body data-pane="sidebar">
       <ScrollArea className="h-full">
         <div className="space-y-1 py-2 pr-2">{children}</div>
       </ScrollArea>

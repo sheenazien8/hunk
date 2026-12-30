@@ -48,7 +48,7 @@ function Messages({ agent, repo, onOpenFile }: { agent: Agent; repo: string; onO
 
   return (
     <div className="relative min-h-0 flex-1">
-      <div ref={scrollRef} onScroll={onScroll} className="h-full space-y-3 overflow-y-auto overflow-x-hidden p-3">
+      <div ref={scrollRef} onScroll={onScroll} data-scroll className="h-full space-y-3 overflow-y-auto overflow-x-hidden p-3">
         {items.length === 0 && (
           <div className="pt-8 text-center text-sm text-muted-foreground">
             Ask the agent to do something in this repository.
@@ -132,12 +132,13 @@ export function AgentPanel({ agent, repo, files, changedFiles, activeFile, onOpe
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-card">
+    <div className="flex h-full min-h-0 flex-col bg-card outline-none" data-pane="agent">
       <div className="flex items-center gap-2 border-b border-border px-3 py-2">
         <Bot size={16} className="shrink-0 text-muted-foreground" />
         <span className="text-sm font-semibold">Agent</span>
         {/* Always shown so the active agent is visible; agents come from acp.config.json. */}
         <select
+          data-agent-select
           value={agent.agentId}
           onChange={e => agent.selectAgent(e.target.value)}
           disabled={agent.agents.length < 2}
@@ -165,7 +166,7 @@ export function AgentPanel({ agent, repo, files, changedFiles, activeFile, onOpe
           disabled={!agent.agentId || agent.pending === "open"}
           onPick={agent.resume}
         />
-        <Button size="sm" variant="outline" className="h-8 gap-1 px-2 text-xs" disabled={!agent.agentId || agent.pending === "open"} onClick={() => void agent.newSession()}>
+        <Button data-action="new-session" size="sm" variant="outline" className="h-8 gap-1 px-2 text-xs" disabled={!agent.agentId || agent.pending === "open"} onClick={() => void agent.newSession()}>
           {agent.pending === "open" ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
           New
         </Button>
@@ -192,7 +193,7 @@ export function AgentPanel({ agent, repo, files, changedFiles, activeFile, onOpe
         >
           <Zap size={14} />
         </Button>
-        <Button variant="outline" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" title="Close session" disabled={!agent.sessionId} onClick={closeSession}>
+        <Button data-action="close-session" variant="outline" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" title="Close session" disabled={!agent.sessionId} onClick={closeSession}>
           <Trash2 size={14} />
         </Button>
       </div>
@@ -200,7 +201,7 @@ export function AgentPanel({ agent, repo, files, changedFiles, activeFile, onOpe
       {agent.sessionId && agent.streamStatus === "closed" && (
         <div className="flex items-center gap-2 border-b border-border bg-muted px-3 py-1.5 text-xs text-muted-foreground">
           <span className="flex-1">This session is no longer running.</span>
-          <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs" disabled={agent.pending === "open"} onClick={() => agent.sessionId && agent.resume(agent.sessionId)}>
+          <Button data-action="resume-session" size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs" disabled={agent.pending === "open"} onClick={() => agent.sessionId && agent.resume(agent.sessionId)}>
             <RefreshCw size={12} /> Resume
           </Button>
         </div>
