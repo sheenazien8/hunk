@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { type ReactNode, useEffect, useRef } from "react"
 import { GitCommitHorizontal, Puzzle, RefreshCw, Terminal, X, XSquare } from "lucide-react"
 import {
   ContextMenu,
@@ -40,9 +40,16 @@ export function TabBar({ entries, activeId, files, pluginName, newTab, onActivat
   // Close several tabs (asks once if any has unsaved edits).
   onCloseMany: (entries: BufferEntry[]) => void
 }) {
+  const listRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" })
+  }, [activeId, entries.length])
+
   return (
     <div className="diff-tabs mb-1 flex min-h-8 items-center gap-1 rounded-md border border-border bg-card px-1 py-1">
       <div
+        ref={listRef}
         role="tablist"
         aria-label="Open tabs"
         onWheel={e => { e.currentTarget.scrollLeft += e.deltaY }}
