@@ -28,6 +28,7 @@
   "theme": "system",
   "appearance": {
     "preset": "default",
+    "codeTheme": "auto",
     "accent": null,
     "uiFont": "geist",
     "codeFont": "geist-mono",

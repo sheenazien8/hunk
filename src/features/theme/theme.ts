@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react"
-import { type Appearance, appearanceVars, fontFaceCss } from "@/lib/settings/appearance"
+import { type Appearance, appearanceVars, fontFaceCss, resolveCodeTheme } from "@/lib/settings/appearance"
 import type { ThemeSetting } from "@/lib/settings/types"
 
 // Must match the pre-hydration script in app/layout.tsx.
@@ -52,6 +52,7 @@ export function applyTheme(mode: ThemeSetting) {
 export function applyAppearance(appearance: Appearance) {
   const root = document.documentElement
   root.dataset.theme = appearance.preset
+  root.dataset.codeTheme = resolveCodeTheme(appearance)
   root.toggleAttribute("data-reduce-motion", appearance.reduceMotion)
   const vars = appearanceVars(appearance)
   for (const name of APPEARANCE_VARS) {

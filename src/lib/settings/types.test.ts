@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { DEFAULT_SETTINGS, mergeSettings, parseSettings } from "./types"
+import { parseAppearance, resolveCodeTheme } from "./appearance"
 
 describe("parseSettings", () => {
   it("returns the defaults for nothing usable", () => {
@@ -17,7 +18,7 @@ describe("parseSettings", () => {
       files: { ignore: ["node_modules", "*.log"] },
       notifications: { done: false, waiting: true, error: false, sound: false },
       theme: "dark",
-      appearance: { ...DEFAULT_SETTINGS.appearance, preset: "nord", accent: "#ff0000", codeFontSize: 18, tabSize: 4, density: "compact", uiScale: 110 },
+      appearance: { ...DEFAULT_SETTINGS.appearance, preset: "nord", codeTheme: "gruvbox", accent: "#ff0000", codeFontSize: 18, tabSize: 4, density: "compact", uiScale: 110 },
     }
     expect(parseSettings(settings)).toEqual(settings)
   })
@@ -78,5 +79,15 @@ describe("mergeSettings", () => {
     expect(mergeSettings(current, { agent: true })).toEqual(current)
     expect(mergeSettings(current, { agent: { shellMaxLines: "lots" } }).agent.shellMaxLines).toBe(150)
     expect(mergeSettings(current, null)).toEqual(current)
+  })
+})
+
+describe("syntax theme", () => {
+  it("follows the preset in auto and rejects unknown values", () => {
+    const base = DEFAULT_SETTINGS.appearance
+    expect(resolveCodeTheme(base)).toBe("github")
+    expect(resolveCodeTheme({ ...base, preset: "nord" })).toBe("nord")
+    expect(resolveCodeTheme({ ...base, preset: "nord", codeTheme: "one" })).toBe("one")
+    expect(parseAppearance({ codeTheme: "nope" }).codeTheme).toBe("auto")
   })
 })

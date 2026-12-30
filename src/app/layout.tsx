@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import { connection } from "next/server"
 import { Geist, Geist_Mono } from "next/font/google"
 import "./globals.css"
-import { appearanceVars, fontFaceCss } from "@/lib/settings/appearance"
+import { appearanceVars, fontFaceCss, resolveCodeTheme } from "@/lib/settings/appearance"
 import { customIcon, resolveAppearance } from "@/server/appearance"
 import { loadSettings } from "@/server/settings"
 
@@ -70,7 +70,7 @@ const themeScript = `
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const appearance = await loadAppearance()
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`} data-theme={appearance.preset} data-reduce-motion={appearance.reduceMotion ? "" : undefined} style={appearanceVars(appearance)} suppressHydrationWarning>
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`} data-theme={appearance.preset} data-code-theme={resolveCodeTheme(appearance)} data-reduce-motion={appearance.reduceMotion ? "" : undefined} style={appearanceVars(appearance)} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <style id="hunk-fonts">{fontFaceCss(appearance)}</style>

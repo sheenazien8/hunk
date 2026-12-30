@@ -1,6 +1,9 @@
 export const PRESETS = ["default", "github", "nord", "dracula", "gruvbox", "catppuccin", "solarized", "tokyo-night"] as const
 export type Preset = (typeof PRESETS)[number]
 
+export const CODE_THEMES = ["auto", "github", "one", "gruvbox", "tokyo-night", "catppuccin", "dracula", "nord", "solarized"] as const
+export type CodeTheme = (typeof CODE_THEMES)[number]
+
 export const DENSITIES = ["compact", "normal", "comfortable"] as const
 export const CORNERS = ["square", "normal", "round"] as const
 export const UI_SCALES = [90, 100, 110, 125] as const
@@ -44,6 +47,7 @@ export interface AssetInfo {
 
 export interface Appearance {
   preset: Preset
+  codeTheme: CodeTheme
   accent: string | null
   uiFont: string
   codeFont: string
@@ -63,6 +67,7 @@ export interface Appearance {
 
 export const DEFAULT_APPEARANCE: Appearance = {
   preset: "default",
+  codeTheme: "auto",
   accent: null,
   uiFont: "geist",
   codeFont: "geist-mono",
@@ -99,6 +104,7 @@ export function parseAppearance(raw: unknown): Appearance {
   const name = typeof a.appName === "string" ? a.appName.replace(/\p{Cc}/gu, "").trim().slice(0, APP_NAME_MAX) : ""
   return {
     preset: PRESETS.includes(a.preset as Preset) ? (a.preset as Preset) : d.preset,
+    codeTheme: pick(a.codeTheme, CODE_THEMES, d.codeTheme),
     accent: typeof a.accent === "string" && /^#[0-9a-f]{6}$/i.test(a.accent) ? a.accent.toLowerCase() : null,
     uiFont: font(a.uiFont, d.uiFont),
     codeFont: font(a.codeFont, d.codeFont),
@@ -115,6 +121,11 @@ export function parseAppearance(raw: unknown): Appearance {
     terminalCursor: pick(a.terminalCursor, CURSORS, d.terminalCursor),
     reduceMotion: typeof a.reduceMotion === "boolean" ? a.reduceMotion : d.reduceMotion,
   }
+}
+
+export function resolveCodeTheme({ codeTheme, preset }: Appearance): Exclude<CodeTheme, "auto"> {
+  if (codeTheme !== "auto") return codeTheme
+  return preset === "default" ? "github" : preset
 }
 
 export function contrastColor(hex: string): string {

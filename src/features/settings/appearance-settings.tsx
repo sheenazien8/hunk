@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input"
 import { api } from "@/lib/api-client"
 import {
   APP_NAME_MAX, type AssetInfo, BUILTIN_FONTS, CODE_SIZE_MAX, CODE_SIZE_MIN, CORNERS, CURSORS, DEFAULT_APPEARANCE, DENSITIES,
-  FAVICON_COLORS, LINE_HEIGHTS, PRESETS, TAB_SIZES, UI_SCALES,
+  FAVICON_COLORS, LINE_HEIGHTS, CODE_THEMES, PRESETS, TAB_SIZES, UI_SCALES,
 } from "@/lib/settings/appearance"
 import type { Settings, SettingsPatch } from "@/lib/settings/types"
 import { Row, Section, Segmented, Switch } from "./controls"
@@ -130,6 +130,11 @@ export function AppearanceSettings({ settings, update }: { settings: Settings; u
           {PRESETS.map(p => <option key={p} value={p}>{title(p)}</option>)}
         </Select>
       </Row>
+      <Row label="Syntax theme" hint="Auto follows the preset." htmlFor="settings-code-theme">
+        <Select id="settings-code-theme" value={a.codeTheme} onChange={v => set({ codeTheme: v as Settings["appearance"]["codeTheme"] })}>
+          {CODE_THEMES.map(t => <option key={t} value={t}>{title(t)}</option>)}
+        </Select>
+      </Row>
       <Row label="Accent colour" htmlFor="settings-accent">
         <div className="flex items-center gap-1.5">
           {a.accent && <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => set({ accent: null })}>Clear</Button>}
@@ -176,7 +181,9 @@ export function AppearanceSettings({ settings, update }: { settings: Settings; u
         <Switch id="settings-ligatures" checked={a.ligatures} onChange={v => set({ ligatures: v })} />
       </Row>
       <pre aria-label="Code preview" className="code-text my-2 overflow-x-auto rounded-md border border-border bg-muted/30 p-3">
-        {"const add = (a, b) => a !== b\n\treturn a >= 0"}
+        <span className="hljs-comment">{"// preview"}</span>{"\n"}
+        <span className="hljs-keyword">const</span> <span className="hljs-title">add</span>{" = (a, b) => a !== b\n\t"}
+        <span className="hljs-keyword">return</span> <span className="hljs-built_in">String</span>(a) + <span className="hljs-string">{'"px"'}</span> + <span className="hljs-number">0</span>
       </pre>
       <Row label="Terminal cursor">
         <Segmented label="Terminal cursor" value={a.terminalCursor} options={options(CURSORS)} onChange={v => set({ terminalCursor: v as Settings["appearance"]["terminalCursor"] })} />
