@@ -767,7 +767,7 @@ export function HunkApp({ appName }: { appName: string }) {
   // ?project=<name>&worktree=<path>, restore that repo's tabs, load status.
   const didInitialLoadRef = useRef(false)
   useEffect(() => {
-    if (didInitialLoadRef.current || !projectState.loaded) return
+    if (didInitialLoadRef.current || !projectState.loaded || !settings.ready) return
     didInitialLoadRef.current = true
     const first = defaultRepo(projectState.projects)
     const selection = selectionFromUrl(projectState.projects) ?? { project: first, repo: first }
@@ -778,7 +778,7 @@ export function HunkApp({ appName }: { appName: string }) {
     /* eslint-enable react-hooks/set-state-in-effect */
     buffer.restore(selection.repo)
     void status.loadStatus(selection.repo)
-  }, [projectState.loaded, projectState.projects, projectDir, repoPath, buffer, status])
+  }, [projectState.loaded, projectState.projects, settings.ready, projectDir, repoPath, buffer, status])
 
   useKeyboardShortcuts({
     active,

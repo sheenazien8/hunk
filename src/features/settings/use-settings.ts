@@ -7,6 +7,7 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 // Until the GET answers, `settings` are the defaults.
 export function useSettings(onError: (message: string) => void) {
   const [data, setData] = useState<SettingsResponse | null>(null)
+  const [failed, setFailed] = useState(false)
   const onErrorRef = useRef(onError)
   useEffect(() => {
     onErrorRef.current = onError
@@ -19,7 +20,10 @@ export function useSettings(onError: (message: string) => void) {
       res => {
         if (!patchedRef.current) setData(res)
       },
-      e => onErrorRef.current(`Couldn't load settings: ${errorText(e)}`),
+      e => {
+        setFailed(true)
+        onErrorRef.current(`Couldn't load settings: ${errorText(e)}`)
+      },
     )
   }, [])
 
@@ -44,6 +48,7 @@ export function useSettings(onError: (message: string) => void) {
   return {
     settings: data?.settings ?? DEFAULT_SETTINGS,
     loaded: !!data,
+    ready: !!data || failed,
     env: data?.env ?? {},
     ignoreDefaults: data?.ignoreDefaults ?? [],
     update,
